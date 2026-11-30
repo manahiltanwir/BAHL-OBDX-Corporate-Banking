@@ -671,7 +671,7 @@ const Page = () => {
                     name='landlineNumber'
                     label='Landline No'
                     placeholder='Enter Landline No'
-                    type='number'
+                    type='tel'
                     control={control}
                   />
                 </Grid>

@@ -118,6 +118,25 @@ const Page = () => {
   const { getUser, store, updateUser, getRolesById, dispatch, } =
     useAdminUserManagement(null)
 
+  const [openSelect, setOpenSelect] = React.useState<'title' | 'region' | 'nationality' | null>(null)
+
+  useEffect(() => {
+    if (!openSelect) return
+
+    const preventPageScroll = (event: WheelEvent) => {
+      const target = event.target
+      const menuPaper = target instanceof Element ? target.closest('.MuiMenu-paper') : null
+
+      if (!menuPaper || menuPaper.scrollHeight <= menuPaper.clientHeight) {
+        event.preventDefault()
+      }
+    }
+
+    window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
+
+    return () => window.removeEventListener('wheel', preventPageScroll, true)
+  }, [openSelect])
+
   const {
     control,
     handleSubmit,
@@ -319,6 +338,15 @@ const Page = () => {
                   value={title}
                   onChange={e => setTitle(e.target.value)}
                   error={!!errors.title}
+                  SelectProps={{
+                    open: openSelect === 'title',
+                    onOpen: () => setOpenSelect('title'),
+                    onClose: () => setOpenSelect(null),
+                    MenuProps: {
+                      disableScrollLock: false,
+                      PaperProps: { style: { overscrollBehaviorY: 'contain' } }
+                    }
+                  }}
                 >
                   <MenuItem value='mr'>Mr</MenuItem>
                   <MenuItem value='mrs'>Mrs</MenuItem>

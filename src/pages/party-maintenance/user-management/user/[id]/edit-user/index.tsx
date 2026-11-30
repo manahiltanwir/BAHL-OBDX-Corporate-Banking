@@ -109,6 +109,25 @@ const Page = () => {
 
     const [form, setForm] = useState<any>({ title: 'Mr', region: '', nationality: '' })
 
+    const [openSelect, setOpenSelect] = React.useState<'title' | 'region' | 'nationality' | null>(null)
+
+    useEffect(() => {
+        if (!openSelect) return
+
+        const preventPageScroll = (event: WheelEvent) => {
+            const target = event.target
+            const menuPaper = target instanceof Element ? target.closest('.MuiMenu-paper') : null
+
+            if (!menuPaper || menuPaper.scrollHeight <= menuPaper.clientHeight) {
+                event.preventDefault()
+            }
+        }
+
+        window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
+
+        return () => window.removeEventListener('wheel', preventPageScroll, true)
+    }, [openSelect])
+
     const { control, handleSubmit, formState: { errors, isSubmitted }, setValue, trigger } = useForm<any>({
         mode: 'onChange',
         resolver: (values: any, ctx: any, options: any) =>
@@ -376,6 +395,15 @@ const Page = () => {
                                     onChange={handleFieldChange('title')}
                                     error={!!errors.title}
                                     helperText={errors.title ? errors.title.message : '' as any}
+                                    SelectProps={{
+                                        open: openSelect === 'title',
+                                        onOpen: () => setOpenSelect('title'),
+                                        onClose: () => setOpenSelect(null),
+                                        MenuProps: {
+                                            disableScrollLock: false,
+                                            PaperProps: { style: { overscrollBehaviorY: 'contain' } }
+                                        }
+                                    }}
                                 >
                                     <MenuItem value='Mr'>Mr</MenuItem>
                                     <MenuItem value='Mrs'>Mrs</MenuItem>
@@ -393,6 +421,15 @@ const Page = () => {
                                     onChange={handleFieldChange('region')}
                                     error={!!(errors as any).region}
                                     helperText={(errors as any).region ? (errors as any).region.message : ''}
+                                    SelectProps={{
+                                        open: openSelect === 'region',
+                                        onOpen: () => setOpenSelect('region'),
+                                        onClose: () => setOpenSelect(null),
+                                        MenuProps: {
+                                            disableScrollLock: false,
+                                            PaperProps: { style: { overscrollBehaviorY: 'contain' } }
+                                        }
+                                    }}
                                 >
                                     {REGIONS.map(region => (
                                         <MenuItem key={region} value={region}>
@@ -411,7 +448,16 @@ const Page = () => {
                                     onChange={handleFieldChange('nationality')}
                                     error={!!(errors as any).nationality}
                                     helperText={(errors as any).nationality ? (errors as any).nationality.message : ''}
-                                    SelectProps={{ MenuProps: { PaperProps: { style: { maxHeight: 320 } } } }}
+                                    // SelectProps={{ MenuProps: { PaperProps: { style: { maxHeight: 320 } } } }}
+                                    SelectProps={{
+                                        open: openSelect === 'nationality',
+                                        onOpen: () => setOpenSelect('nationality'),
+                                        onClose: () => setOpenSelect(null),
+                                        MenuProps: {
+                                            disableScrollLock: false,
+                                            PaperProps: { style: { maxHeight: 320, overscrollBehaviorY: 'contain' } }
+                                        }
+                                    }}
                                 >
                                     {NATIONALITIES.map(country => (
                                         <MenuItem key={country} value={country}>
@@ -483,7 +529,7 @@ const Page = () => {
                                     name='landline'
                                     label='Landline No'
                                     placeholder='Enter Landline No'
-                                    type='number'
+                                    type='tel'
                                     control={control}
                                     size='small'
                                     defaultValue={store.entity?.userProfileDTO?.landlineNumber || fallbackData.userProfileDTO?.landlineNumber as any}

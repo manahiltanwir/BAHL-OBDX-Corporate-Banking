@@ -100,7 +100,7 @@ instance.interceptors.response.use(
        return Promise.reject(error)
      }
 
-    if (getCookie(authConfig.storageTokenKeyName) && (getCookie(authConfig.refreshTokenKeyName)) && (localStorage.getItem('userData'))) {
+    // if (getCookie(authConfig.storageTokenKeyName) && (getCookie(authConfig.refreshTokenKeyName)) && (localStorage.getItem('userData'))) {
       
       if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
         originalRequest._otpRetry = true
@@ -113,22 +113,22 @@ instance.interceptors.response.use(
           return Promise.reject(otpError)
         }
       }
-    }
+    // }
 
-    if(!getCookie(authConfig.storageTokenKeyName) && (!getCookie(authConfig.refreshTokenKeyName)) && (!localStorage.getItem('userData'))){
+    // if(!getCookie(authConfig.storageTokenKeyName) && (!getCookie(authConfig.refreshTokenKeyName)) && (!localStorage.getItem('userData'))){
       
-      if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
-        originalRequest._otpRetry = true
+    //   if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
+    //     originalRequest._otpRetry = true
 
-        try {
-          const finalSuccessResponse = await triggerGlobalOtpVerification(originalRequest, error)
+    //     try {
+    //       const finalSuccessResponse = await triggerGlobalOtpVerification(originalRequest, error)
 
-          return finalSuccessResponse
-        } catch (otpError) {
-          return Promise.reject(otpError)
-        }
-      }
-    }
+    //       return finalSuccessResponse
+    //     } catch (otpError) {
+    //       return Promise.reject(otpError)
+    //     }
+    //   }
+    // }
 
     if (error.response && error.response.data?.error_code === 'INVALID_REQUEST' && !originalRequest._retry) {
       originalRequest._retry = true

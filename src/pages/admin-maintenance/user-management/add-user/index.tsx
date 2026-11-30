@@ -169,6 +169,7 @@ const Page = () => {
   const router = useRouter()
   const { store, getRolesById, addUserData, setAddUserData } = useAdminUserManagement(null)
 
+
   // const {
   //   control,
   //   handleSubmit,
@@ -224,21 +225,21 @@ const Page = () => {
   const [openSelect, setOpenSelect] = React.useState<'title' | 'region' | 'nationality' | null>(null)
 
   useEffect(() => {
-      if (!openSelect) return
-  
-      const preventPageScroll = (event: WheelEvent) => {
-        const target = event.target
-        const menuPaper = target instanceof Element ? target.closest('.MuiMenu-paper') : null
-  
-        if (!menuPaper || menuPaper.scrollHeight <= menuPaper.clientHeight) {
-          event.preventDefault()
-        }
+    if (!openSelect) return
+
+    const preventPageScroll = (event: WheelEvent) => {
+      const target = event.target
+      const menuPaper = target instanceof Element ? target.closest('.MuiMenu-paper') : null
+
+      if (!menuPaper || menuPaper.scrollHeight <= menuPaper.clientHeight) {
+        event.preventDefault()
       }
-  
-      window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
-  
-      return () => window.removeEventListener('wheel', preventPageScroll, true)
-    }, [openSelect])
+    }
+
+    window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
+
+    return () => window.removeEventListener('wheel', preventPageScroll, true)
+  }, [openSelect])
 
   const username = watch('username')
 
@@ -505,7 +506,7 @@ const Page = () => {
               </Grid>
               <Grid item xs={12} sm={6} md={4}>
                 <ControlledTextField name='region' control={control} select label='Time Zone Region'
-                SelectProps={{
+                  SelectProps={{
                     open: openSelect === 'region',
                     onOpen: () => setOpenSelect('region'),
                     onClose: () => setOpenSelect(null),
@@ -550,14 +551,14 @@ const Page = () => {
                   select
                   label='Nationality'
                   SelectProps={{
-                      open: openSelect === 'nationality',
-                      onOpen: () => setOpenSelect('nationality'),
-                      onClose: () => setOpenSelect(null),
-                      MenuProps: {
-                        disableScrollLock: false,
-                        PaperProps: { style: { maxHeight: 320, overscrollBehaviorY: 'contain' } }
-                      }
-                    }}
+                    open: openSelect === 'nationality',
+                    onOpen: () => setOpenSelect('nationality'),
+                    onClose: () => setOpenSelect(null),
+                    MenuProps: {
+                      disableScrollLock: false,
+                      PaperProps: { style: { maxHeight: 320, overscrollBehaviorY: 'contain' } }
+                    }
+                  }}
                 >
                   {NATIONALITIES.map(country => (
                     <MenuItem key={country} value={country}>
@@ -636,7 +637,18 @@ const Page = () => {
                 />
               </Grid>
 
-              <Field name='landlineNumber' label='Landline No' control={control} />
+              <Grid item xs={12} sm={6} md={4}>
+                <InputField
+                  fullWidth
+                  size='small'
+                  name='landlineNumber'
+                  label='Landline No'
+                  placeholder={`Enter Landline No`}
+                  type='tel'
+                  control={control}
+                />
+              </Grid>
+              {/* <Field name='landlineNumber' label='Landline No' control={control} /> */}
               <Field name='addressLineOne' label='Address Line No' control={control} />
               <Field name='country' label='Country' control={control} />
               <Field name='city' label='City' control={control} />

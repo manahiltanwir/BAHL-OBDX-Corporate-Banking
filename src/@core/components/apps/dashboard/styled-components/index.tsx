@@ -278,6 +278,13 @@ export const AdminUserWidget = ({ cardMd }: WidgetProps) => {
       description: 'Select an Enterprise Role to view its transactions and configure operational alerts, notification rules, and alert preferences.',
       page: '/admin-maintenance/alert-maintenance',
       component: 'admin-maintenance-alert-maintenance-page'
+    },
+    {
+      icon: '📋',
+      title: 'Audit Logging',
+      description: 'Search, filter, and inspect system audit logs, user activities, and API request/response payloads.',
+      page: '/admin-maintenance/audit-logging',
+      component: 'admin-maintenance-audit-logging-page'
     }
   ]
 

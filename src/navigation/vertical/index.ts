@@ -490,6 +490,13 @@ const navigation = (): VerticalNavItemsType => {
               action: 'itsHaveAccess',
               subject: 'admin-maintenance-alert-maintenance-page'
             },
+            {
+              title: 'Audit Logging',
+              icon: Gavel,
+              path: '/admin-maintenance/audit-logging',
+              action: 'itsHaveAccess',
+              subject: 'admin-maintenance-audit-logging-page'
+            },
           ]
         }]
       : []),
