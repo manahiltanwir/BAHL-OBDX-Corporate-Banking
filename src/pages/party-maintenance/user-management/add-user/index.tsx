@@ -331,12 +331,12 @@ const Page = () => {
           )
         }
       })
-      .catch(() => {
+      .catch((err) => {
         setError(
           'username',
           {
             type: 'manual',
-            message: 'Unable to check username. Please try again.'
+            message: err?.response?.data?.message || 'Unable to check username. Please try again.'
           },
           { shouldFocus: true }
         )
