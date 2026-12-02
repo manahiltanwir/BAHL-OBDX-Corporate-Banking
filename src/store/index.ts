@@ -29,6 +29,7 @@ import ofttPayment from 'src/store/apps/oftt-payment'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { pokemonApi } from 'src/store/apps/category/rtk'
 import recentTransactions from 'src/store/apps/recent-transactions'
+import accountDetailsReducer from 'src/store/apps/account-details'
 import auditLogging from 'src/store/apps/audit-logging'
 
 export const store = configureStore({
@@ -60,6 +61,7 @@ export const store = configureStore({
 	  ofttBeneficiary,
     ofttPayment,
     recentTransactions,
+    accountDetails: accountDetailsReducer,
     auditLogging,
     // Add the generated reducer as a specific top-level slice
     [pokemonApi.reducerPath]: pokemonApi.reducer,
