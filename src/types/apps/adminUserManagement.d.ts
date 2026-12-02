@@ -44,6 +44,7 @@ export interface IAdminUserRole {
   enterpriseRole: string
   roleId: number | string
   roleName: string
+  id?: string
 }
 
 export interface IAdminUserDTO {

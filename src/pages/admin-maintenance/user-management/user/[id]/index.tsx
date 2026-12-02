@@ -1,4 +1,4 @@
-import { Box, Chip, Divider, Grid, useTheme } from '@mui/material'
+import { Box, Checkbox, Chip, Divider, FormControlLabel, FormGroup, Grid, useTheme } from '@mui/material'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 import toast from 'react-hot-toast'
@@ -7,9 +7,10 @@ import VpnKeyIcon from '@mui/icons-material/VpnKey'
 import { StyledInfoLabel, StyledInfoValue } from 'src/@core/components/apps/admin-user-management/styled-components'
 import { useAdminUserManagement } from 'src/@core/hooks/apps/useAdminUserManagement'
 import { formatDateTime } from 'src/@core/utils/format'
-import { AdminUserManagementForm } from 'src/types/apps/adminUserManagement'
+import { AdminUserManagementForm, IAdminUserRole } from 'src/types/apps/adminUserManagement'
 import { AdminUserManagementService } from 'src/services'
 import { clearAction } from 'src/store/apps/admin-user-management'
+import { RoleApi } from 'src/types/apps/roleTransactionMapping'
 
 const getMessage = (data: any, fallback: string): string => {
   if (typeof data === 'string' && data.trim()) return data
@@ -27,6 +28,7 @@ const Page = () => {
   const user = store.entity?.userDTO
   const profile = store.entity?.userProfileDTO
   const fullName = profile ? `${profile.firstName ?? ''} ${profile.middleName ?? ''} ${profile.lastName ?? ''}`.trim() : ''
+  const userRoles = store.entity?.userRoles
 
   useEffect(() => {
     if (!query.id) return
@@ -142,11 +144,32 @@ const Page = () => {
           </Grid>
         )}
 
-        {/* <Grid item xs={12}>
+        <Grid item xs={12}>
           <Divider sx={{ my: 1 }} />
         </Grid>
+                <Grid item xs={12} sm={12}>
+                  <StyledInfoLabel>Roles</StyledInfoLabel>
+                  <FormGroup row>
+                    {userRoles?.map((role: IAdminUserRole) => (
+                      <FormControlLabel
+                        key={role.id}
+                        label={role.roleName}
+                        control={
+                          <Checkbox
+                            checked={true}
+                            sx={{
+                              color: 'text.secondary',
+                              '&.Mui-checked': { color: '#10b981' }
+                            }}
+                          />
+                        }
+                        sx={{ mr: 4 }}
+                      />
+                    ))}
+                  </FormGroup>
+                </Grid>
 
-        <Grid item xs={12} sm={6}>
+        {/* <Grid item xs={12} sm={6}>
           <StyledInfoLabel>Created By</StyledInfoLabel>
           <StyledInfoValue>{profile?.createdBy}</StyledInfoValue>
         </Grid>

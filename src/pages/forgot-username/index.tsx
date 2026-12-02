@@ -225,6 +225,7 @@ const LoginPage = () => {
                   type='date'
                   control={control}
                   size='small'
+                  // @ts-ignore
                   InputLabelProps={{ shrink: true }}
                 />
               </FormControl>

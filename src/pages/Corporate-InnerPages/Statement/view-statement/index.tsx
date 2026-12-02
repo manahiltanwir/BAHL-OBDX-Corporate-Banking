@@ -280,7 +280,8 @@ const Page = () => {
                     type='date'
                     control={control}
                     size='small'
-                    fullWidth // Ab yeh responsive grid ki width auto-use karega
+                    fullWidth
+                    // @ts-ignore
                     InputLabelProps={{ shrink: true }}
                     inputProps={{
                       min: minDate,
@@ -299,7 +300,8 @@ const Page = () => {
                     type='date'
                     control={control}
                     size='small'
-                    fullWidth // Ab yeh responsive grid ki width auto-use karega
+                    fullWidth
+                    // @ts-ignore
                     InputLabelProps={{ shrink: true }}
                     inputProps={{
                       min: watchedFromDate,

@@ -210,6 +210,7 @@ const ForgotPasswordPage = () => {
                   type='date'
                   control={control}
                   size='small'
+                  // @ts-ignore
                   InputLabelProps={{ shrink: true }}
                   inputProps={{
                     max: new Date().toISOString().split('T')[0]
