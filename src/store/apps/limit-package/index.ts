@@ -8,7 +8,8 @@ import {
   IMutationResult,
   IPackageActivity,
   IPackageGroup,
-  Status
+  Status,
+  ILimitPackageSearch
 } from 'src/types/apps/limitPackage'
 
 interface InitialState {
@@ -89,13 +90,31 @@ const normalizePackage = (p: any): ILimitPackage => {
 }
 
 // ---------------- packages ----------------
-export const fetchPackagesAction = createAsyncThunk<ILimitPackage[], void, ThunkConfig>(
+export const fetchPackagesAction = createAsyncThunk<ILimitPackage[], ILimitPackageSearch | void, ThunkConfig>(
   'limitPackage/fetchPackages',
-  async (_, { rejectWithValue }) => {
+  async (criteria, { rejectWithValue }) => {
     try {
-      const response = assertSuccess(await LimitPackageService.getAll())
+      const packageCode = criteria?.packageCode?.trim()
+      const packageName = criteria?.packageName?.trim()
+
+      // dono khali ho to all, warna search
+      const response = assertSuccess(
+        packageCode || packageName
+          ? await LimitPackageService.search({
+              packageCode: packageCode || undefined,
+              packageName: packageName || undefined
+            })
+          : await LimitPackageService.getAll()
+      )
+
       const raw = response.data?.data
-      const list: any[] = Array.isArray(raw) ? raw : Array.isArray(raw?.content) ? raw.content : []
+      const list: any[] = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.content)
+        ? raw.content
+        : raw?.packageCode
+        ? [raw] // search single object de to
+        : []
 
       return list.map(normalizePackage)
     } catch (error: any) {

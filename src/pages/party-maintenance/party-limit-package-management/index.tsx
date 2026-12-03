@@ -3,8 +3,9 @@ import {
   Autocomplete,
   Box,
   Button,
+  Card,
+  CardContent,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -23,18 +24,23 @@ import {
 } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import { Controller, useForm } from 'react-hook-form'
+import Magnify from 'mdi-material-ui/Magnify'
+import EyeOutline from 'mdi-material-ui/EyeOutline'
+import PlusCircleOutline from 'mdi-material-ui/PlusCircleOutline'
+import PackageVariantClosed from 'mdi-material-ui/PackageVariantClosed'
+import Close from 'mdi-material-ui/Close'
+import InformationOutline from 'mdi-material-ui/InformationOutline'
 import toast from 'react-hot-toast'
-
-import SearchIcon from '@mui/icons-material/Search'
-import InventoryIcon from '@mui/icons-material/Inventory2Outlined'
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
-import CloseIcon from '@mui/icons-material/Close'
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 
 import ResultsTable, { ResultsTableColumn } from 'src/@core/components/Resultstable'
 import { useLimitPackages, usePackageActivities, usePackageGroups } from 'src/@core/hooks/apps/useLimitPackages'
-import { CoverageType, ILimitPackage, ILimitPackagePayload, IPackageActivity, IPackageGroup } from 'src/types/apps/limitPackage'
+import {
+  CoverageType,
+  ILimitPackage,
+  ILimitPackagePayload,
+  IPackageActivity,
+  IPackageGroup
+} from 'src/types/apps/limitPackage'
 
 // ======================= CONSTANTS =======================
 const ENTERPRISE_ROLE_ID = 100003
@@ -59,6 +65,11 @@ interface AppliesTo {
   code: string
 }
 
+interface SearchFormValues {
+  packageCode: string
+  packageName: string
+}
+
 // form mein amounts strings hain, save par numbers mein badal jate hain
 interface PackageFormValues {
   coverageType: CoverageType
@@ -74,6 +85,8 @@ interface PackageFormValues {
   monthlyTransactionCount: string
 }
 
+const emptySearch: SearchFormValues = { packageCode: '', packageName: '' }
+
 const emptyForm: PackageFormValues = {
   coverageType: 'ACTIVITY',
   activity: null,
@@ -86,6 +99,11 @@ const emptyForm: PackageFormValues = {
   monthlyCumulativeAmount: '',
   dailyTransactionCount: '',
   monthlyTransactionCount: ''
+}
+
+const dialogMeta = {
+  create: { title: 'Create limit package', subtitle: 'Choose what the limit is for, then set the amounts.' },
+  view: { title: 'Limit package details', subtitle: 'Read-only view of this package.' }
 }
 
 // ======================= HELPERS =======================
@@ -112,46 +130,38 @@ const toForm = (p: ILimitPackage): PackageFormValues => ({
   monthlyTransactionCount: String(p.limits.monthlyTransactionCount)
 })
 
-// ======================= PAGE =======================
+// ======================= PAGE START =======================
 const Page = () => {
   const theme = useTheme()
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
   const tint = (a: number) => alpha(theme.palette.primary.main, a)
 
-  const iconBox = (filled: boolean) => ({
-    width: 40,
-    height: 40,
-    flexShrink: 0,
-    borderRadius: 1.5,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    bgcolor: filled ? theme.palette.primary.main : tint(0.12),
-    color: filled ? theme.palette.primary.contrastText : theme.palette.primary.main
-  })
-
   // ---- data: sab limit-package ke apne hooks se ----
-  const { packages, status: packagesStatus, fetchPackages, createPackage } = useLimitPackages()
+  const { packages, fetchPackages, createPackage } = useLimitPackages()
   const { groups, status: groupsStatus, fetchGroups } = usePackageGroups()
   const { activities, status: activitiesStatus, fetchActivities } = usePackageActivities()
 
+  const searchForm = useForm<SearchFormValues>({ defaultValues: emptySearch })
   const form = useForm<PackageFormValues>({ defaultValues: emptyForm })
   const v = form.watch()
 
+  // null = abhi search nahi hua, list nahi dikhegi
+  const [appliedFilters, setAppliedFilters] = useState<SearchFormValues | null>(null)
+  const [loading, setLoading] = useState(false)
   const [dialogMode, setDialogMode] = useState<DialogMode>(null)
   const [viewing, setViewing] = useState<ILimitPackage | null>(null)
   const [saving, setSaving] = useState(false)
-  const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
 
   const readOnly = dialogMode === 'view'
+  const hasSearched = appliedFilters !== null
   const activeGroups = useMemo(() => groups.filter(g => g.active), [groups])
 
+  // sirf activities aur groups load hote hain (naam dikhane aur dropdown ke liye). Packages search par aate hain.
   useEffect(() => {
     if (activities.length === 0) fetchActivities(ENTERPRISE_ROLE_ID).catch(toastError)
     fetchGroups().catch(toastError)
-    fetchPackages().catch(toastError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -182,21 +192,33 @@ const Page = () => {
     return { kind: 'Activity', name: activityNames[code] ?? (code || '-'), code }
   }
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return packages
-
-    return packages.filter(p => {
-      const a = appliesTo(p)
-
-      return `${p.packageCode} ${p.packageName} ${a.kind} ${a.name} ${a.code}`.toLowerCase().includes(q)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [packages, search, activityNames, groupById])
-
-  const lastPage = Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1)
+  const lastPage = Math.max(0, Math.ceil(packages.length / rowsPerPage) - 1)
   const safePage = Math.min(page, lastPage)
-  const pagedRows = filtered.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage)
+  const pagedRows = packages.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage)
+
+  // ---- search ----
+  // dono khali = all API, warna code / name ke hisaab se search API (slice yeh decide karta hai)
+  const onSearch = searchForm.handleSubmit(async data => {
+    const criteria = { packageCode: data.packageCode.trim(), packageName: data.packageName.trim() }
+
+    setLoading(true)
+    try {
+      await fetchPackages(criteria)
+      setAppliedFilters(criteria)
+      setPage(0)
+    } catch (error) {
+      toastError(error)
+    } finally {
+      setLoading(false)
+    }
+  })
+
+  const onClear = () => searchForm.reset(emptySearch)
+
+  const onCancel = () => {
+    searchForm.reset(emptySearch)
+    setAppliedFilters(null)
+  }
 
   const openDialog = (mode: DialogMode, p?: ILimitPackage) => {
     form.reset(p ? toForm(p) : emptyForm)
@@ -222,13 +244,27 @@ const Page = () => {
   })
 
   const onSave = form.handleSubmit(async data => {
+    const payload = buildPayload(data)
+
     setSaving(true)
     try {
-      const result = await createPackage(buildPayload(data))
+      const result = await createPackage(payload)
 
       toast.success(result.message)
+
       try {
-        await fetchPackages()
+        if (appliedFilters) {
+          // pehle se search laga hai to usi criteria se list refresh
+          await fetchPackages(appliedFilters)
+        } else {
+          // search nahi hua tha to naya package dikha do
+          const criteria = { packageCode: payload.packageCode, packageName: '' }
+
+          searchForm.setValue('packageCode', criteria.packageCode)
+          await fetchPackages(criteria)
+          setAppliedFilters(criteria)
+          setPage(0)
+        }
       } catch (error) {
         toastError(error)
       }
@@ -316,183 +352,269 @@ const Page = () => {
   )
 
   return (
-    <Grid container spacing={4} sx={{ pb: 6 }}>
+    <Grid container spacing={6}>
       {/* ---------- Header ---------- */}
-      <Grid item xs={12}>
+      <Grid item xs={12} sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
         <Box
           sx={{
+            width: 44,
+            height: 44,
+            borderRadius: 1.5,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 2,
-            flexWrap: 'wrap'
+            justifyContent: 'center',
+            bgcolor: tint(0.12),
+            color: 'primary.main'
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box sx={iconBox(false)}>
-              <InventoryIcon />
-            </Box>
-            <Box>
-              <Typography variant='h5' sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                Limit Package Management
-              </Typography>
-              <Typography variant='body2' color='text.secondary'>
-                All limit packages, with the activity or activity group each one applies to.
-              </Typography>
-            </Box>
-          </Box>
-          <Button variant='contained' startIcon={<AddCircleOutlineIcon />} onClick={() => openDialog('create')}>
-            Create package
-          </Button>
+          <PackageVariantClosed />
+        </Box>
+        <Box>
+          <Typography variant='h5' sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+            Limit Package Management
+          </Typography>
+          <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+            Set transaction and cumulative limits for an activity or an activity group.
+          </Typography>
         </Box>
       </Grid>
 
-      {/* ---------- List ---------- */}
-      <Grid item xs={12}>
-        {packagesStatus === 'pending' && packages.length === 0 ? (
-          <Box sx={{ textAlign: 'center', py: 10 }}>
-            <CircularProgress size={28} />
-          </Box>
-        ) : packages.length === 0 ? (
-          <Box sx={{ textAlign: 'center', py: 10, px: 3 }}>
-            <Box sx={{ ...iconBox(false), width: 56, height: 56, borderRadius: '50%', mx: 'auto', mb: 2 }}>
-              <InventoryIcon sx={{ fontSize: 30 }} />
-            </Box>
-            <Typography variant='h6' sx={{ mb: 0.5 }}>
-              No limit packages yet
+      {/* ---------- Search ---------- */}
+      <Grid item xs={12} md={8}>
+        <Card sx={{ height: '100%' }}>
+          <CardContent>
+            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+              Find a package
             </Typography>
-            <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>
-              Create your first limit package.
+            <Typography variant='body2' sx={{ color: 'text.secondary', mb: 5 }}>
+              Leave both fields empty and press Search to list every package.
             </Typography>
-            <Button variant='contained' startIcon={<AddCircleOutlineIcon />} onClick={() => openDialog('create')}>
-              Create package
-            </Button>
-          </Box>
-        ) : (
-          <>
-            <TextField
-              size='small'
-              placeholder='Search by package, activity or group'
-              value={search}
-              onChange={e => {
-                setSearch(e.target.value)
-                setPage(0)
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <SearchIcon fontSize='small' />
-                  </InputAdornment>
-                )
-              }}
-              sx={{ width: { xs: '100%', sm: 380 } }}
-            />
-
-            <ResultsTable
-              columns={packageColumns}
-              gridTemplateColumns={packageGridColumns}
-              rows={pagedRows}
-              getRowKey={p => p.packageCode}
-              onRowClick={p => openDialog('view', p)}
-              emptyMessage='No packages match your search.'
-              headerColor={theme.palette.primary.main}
-              renderRow={p => {
-                const a = appliesTo(p)
-
-                return (
-                  <>
-                    {/* Package */}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Chip
-                        size='small'
-                        label={p.packageCode}
-                        sx={{
-                          maxWidth: '100%',
-                          height: 'auto',
-                          fontWeight: 700,
-                          bgcolor: tint(0.12),
-                          color: 'primary.main',
-                          '& .MuiChip-label': { whiteSpace: 'normal', wordBreak: 'break-all', py: 0.5 }
+            <form onSubmit={onSearch}>
+              <Grid container spacing={5}>
+                <Grid item xs={12} sm={5}>
+                  <Controller
+                    name='packageCode'
+                    control={searchForm.control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        label='Package Code'
+                        placeholder='e.g. INTERNAL_TRANSFER'
+                        inputProps={{ maxLength: 50 }}
+                        onChange={e => field.onChange(e.target.value.toUpperCase())}
+                      />
+                    )}
+                  />
+                </Grid>
+                <Grid item xs={12} sm={7}>
+                  <Controller
+                    name='packageName'
+                    control={searchForm.control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        fullWidth
+                        label='Package Name'
+                        inputProps={{ maxLength: 100 }}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position='start'>
+                              <Magnify fontSize='small' />
+                            </InputAdornment>
+                          )
                         }}
                       />
-                      <Typography variant='body2' sx={{ mt: 0.5, wordBreak: 'break-word' }}>
-                        {p.packageName}
-                      </Typography>
-                    </Box>
-
-                    {/* Applies To: activity ya activity group */}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Chip
-                        size='small'
-                        variant='outlined'
-                        color={a.kind === 'Activity' ? 'primary' : 'secondary'}
-                        label={a.kind}
-                      />
-                      <Typography variant='body2' sx={{ mt: 0.5, fontWeight: 600, wordBreak: 'break-word' }}>
-                        {a.name}
-                      </Typography>
-                      {a.code && a.code !== a.name && (
-                        <Typography variant='caption' sx={{ color: 'text.secondary', wordBreak: 'break-all' }}>
-                          {a.code}
-                        </Typography>
-                      )}
-                    </Box>
-
-                    {/* Per transaction */}
-                    <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                      {fmt(p.currency, p.limits.perTransactionAmount)}
-                    </Typography>
-
-                    {/* Daily */}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                        {fmt(p.currency, p.limits.dailyCumulativeAmount)}
-                      </Typography>
-                      <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-                        max {p.limits.dailyTransactionCount} txn(s)
-                      </Typography>
-                    </Box>
-
-                    {/* Monthly */}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                        {fmt(p.currency, p.limits.monthlyCumulativeAmount)}
-                      </Typography>
-                      <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-                        max {p.limits.monthlyTransactionCount} txn(s)
-                      </Typography>
-                    </Box>
-
-                    {/* Actions */}
-                    <Box sx={{ whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
-                      <Tooltip title='View'>
-                        <IconButton size='small' onClick={() => openDialog('view', p)}>
-                          <VisibilityOutlinedIcon fontSize='small' />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </>
-                )
-              }}
-            />
-
-            {filtered.length > 0 && (
-              <TablePagination
-                component='div'
-                count={filtered.length}
-                page={safePage}
-                onPageChange={(_, p) => setPage(p)}
-                rowsPerPage={rowsPerPage}
-                onRowsPerPageChange={e => {
-                  setRowsPerPage(parseInt(e.target.value, 10))
-                  setPage(0)
-                }}
-                rowsPerPageOptions={[10, 25, 50]}
-              />
-            )}
-          </>
-        )}
+                    )}
+                  />
+                </Grid>
+                <Grid item xs={12} sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                  <Button type='submit' variant='contained' disabled={loading} startIcon={<Magnify />}>
+                    {loading ? 'Searching...' : 'Search'}
+                  </Button>
+                  <Button variant='contained' color='warning' onClick={onCancel} disabled={loading}>
+                    Cancel
+                  </Button>
+                  <Button variant='outlined' color='secondary' onClick={onClear} disabled={loading}>
+                    Clear
+                  </Button>
+                </Grid>
+              </Grid>
+            </form>
+          </CardContent>
+        </Card>
       </Grid>
+
+      {/* ---------- Create card ---------- */}
+      <Grid item xs={12} md={4}>
+        <Card sx={{ height: '100%', bgcolor: tint(0.05), border: `1px dashed ${tint(0.5)}`, boxShadow: 'none' }}>
+          <CardContent
+            sx={{
+              height: '100%',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3
+            }}
+          >
+            <Box
+              sx={{
+                width: 56,
+                height: 56,
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText'
+              }}
+            >
+              <PlusCircleOutline sx={{ fontSize: 30 }} />
+            </Box>
+            <Typography variant='h6' color='primary' sx={{ fontWeight: 600 }}>
+              Need a new package?
+            </Typography>
+            <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+              Create a limit package for one activity or for a whole activity group, with per transaction, daily and
+              monthly limits.
+            </Typography>
+            <Button variant='contained' startIcon={<PlusCircleOutline />} onClick={() => openDialog('create')}>
+              Create package
+            </Button>
+          </CardContent>
+        </Card>
+      </Grid>
+
+      {/* ---------- Results ---------- */}
+      {hasSearched && (
+        <Grid item xs={12}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+            <Box>
+              <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+                Search results
+              </Typography>
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                {packages.length} package{packages.length === 1 ? '' : 's'} found
+              </Typography>
+            </Box>
+            {packages.length > 0 && (
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<PlusCircleOutline />}
+                onClick={() => openDialog('create')}
+              >
+                New package
+              </Button>
+            )}
+          </Box>
+
+          <ResultsTable
+            columns={packageColumns}
+            gridTemplateColumns={packageGridColumns}
+            rows={pagedRows}
+            getRowKey={p => p.packageCode}
+            onRowClick={p => openDialog('view', p)}
+            emptyMessage='No packages match your search. You can create a new one instead.'
+            headerColor={theme.palette.primary.main}
+            renderRow={p => {
+              const a = appliesTo(p)
+
+              return (
+                <>
+                  {/* Package */}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Chip
+                      size='small'
+                      label={p.packageCode}
+                      sx={{
+                        maxWidth: '100%',
+                        height: 'auto',
+                        fontWeight: 700,
+                        bgcolor: tint(0.12),
+                        color: 'primary.main',
+                        '& .MuiChip-label': { whiteSpace: 'normal', wordBreak: 'break-all', py: 0.5 }
+                      }}
+                    />
+                    <Typography variant='body2' sx={{ mt: 0.5, wordBreak: 'break-word' }}>
+                      {p.packageName}
+                    </Typography>
+                  </Box>
+
+                  {/* Applies To: activity ya activity group */}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Chip
+                      size='small'
+                      variant='outlined'
+                      color={a.kind === 'Activity' ? 'primary' : 'secondary'}
+                      label={a.kind}
+                    />
+                    <Typography variant='body2' sx={{ mt: 0.5, fontWeight: 600, wordBreak: 'break-word' }}>
+                      {a.name}
+                    </Typography>
+                    {a.code && a.code !== a.name && (
+                      <Typography variant='caption' sx={{ color: 'text.secondary', wordBreak: 'break-all' }}>
+                        {a.code}
+                      </Typography>
+                    )}
+                  </Box>
+
+                  {/* Per transaction */}
+                  <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    {fmt(p.currency, p.limits.perTransactionAmount)}
+                  </Typography>
+
+                  {/* Daily */}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      {fmt(p.currency, p.limits.dailyCumulativeAmount)}
+                    </Typography>
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                      max {p.limits.dailyTransactionCount} txn(s)
+                    </Typography>
+                  </Box>
+
+                  {/* Monthly */}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      {fmt(p.currency, p.limits.monthlyCumulativeAmount)}
+                    </Typography>
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                      max {p.limits.monthlyTransactionCount} txn(s)
+                    </Typography>
+                  </Box>
+
+                  {/* Actions */}
+                  <Box sx={{ whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
+                    <Tooltip title='View'>
+                      <IconButton size='small' onClick={() => openDialog('view', p)}>
+                        <EyeOutline fontSize='small' />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                </>
+              )
+            }}
+          />
+
+          {packages.length > 0 && (
+            <TablePagination
+              component='div'
+              count={packages.length}
+              page={safePage}
+              onPageChange={(_, p) => setPage(p)}
+              rowsPerPage={rowsPerPage}
+              onRowsPerPageChange={e => {
+                setRowsPerPage(parseInt(e.target.value, 10))
+                setPage(0)
+              }}
+              rowsPerPageOptions={[10, 25, 50]}
+            />
+          )}
+        </Grid>
+      )}
 
       {/* ---------- Create / View modal ---------- */}
       <Dialog
@@ -504,18 +626,29 @@ const Page = () => {
       >
         {dialogMode && (
           <form onSubmit={onSave} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
-            <Box sx={{ px: 3, py: 2.5, display: 'flex', alignItems: 'flex-start', gap: 1.5, bgcolor: tint(0.06) }}>
-              <Box sx={iconBox(true)}>
-                <InventoryIcon />
+            {/* Modal header */}
+            <Box sx={{ px: 6, py: 5, display: 'flex', alignItems: 'flex-start', gap: 3, bgcolor: tint(0.05) }}>
+              <Box
+                sx={{
+                  width: 42,
+                  height: 42,
+                  flexShrink: 0,
+                  borderRadius: 1.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText'
+                }}
+              >
+                <PackageVariantClosed />
               </Box>
               <Box sx={{ flex: 1 }}>
-                <Typography variant='h6' sx={{ fontWeight: 700, lineHeight: 1.25 }}>
-                  {readOnly ? 'Limit package details' : 'Create limit package'}
+                <Typography variant='h6' sx={{ fontWeight: 600, lineHeight: 1.25 }}>
+                  {dialogMeta[dialogMode].title}
                 </Typography>
-                <Typography variant='body2' color='text.secondary'>
-                  {readOnly
-                    ? 'Read-only view of this package.'
-                    : 'Choose what the limit is for, then set the amounts.'}
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                  {dialogMeta[dialogMode].subtitle}
                 </Typography>
               </Box>
               <IconButton
@@ -525,13 +658,14 @@ const Page = () => {
                 disabled={saving}
                 aria-label='Close'
               >
-                <CloseIcon />
+                <Close />
               </IconButton>
             </Box>
+            <Divider />
 
-            <DialogContent sx={{ px: 3, py: 3 }}>
+            <DialogContent sx={{ px: 6, py: 5 }}>
               {/* ---- Applies to ---- */}
-              <Typography variant='subtitle2' sx={{ mb: 2, fontWeight: 700 }}>
+              <Typography variant='subtitle2' sx={{ mb: 3, fontWeight: 600 }}>
                 What is this limit for?
               </Typography>
 
@@ -568,7 +702,7 @@ const Page = () => {
                     )}
                   />
 
-                  <Box sx={{ mt: 3 }}>
+                  <Box sx={{ mt: 4 }}>
                     {v.coverageType === 'ACTIVITY' ? (
                       <Controller
                         name='activity'
@@ -632,14 +766,14 @@ const Page = () => {
                 </>
               )}
 
-              <Divider sx={{ my: 4 }} />
+              <Divider sx={{ my: 5 }} />
 
               {/* ---- Package details ---- */}
-              <Typography variant='subtitle2' sx={{ mb: 2, fontWeight: 700 }}>
+              <Typography variant='subtitle2' sx={{ mb: 3, fontWeight: 600 }}>
                 Package details
               </Typography>
-              <Grid container spacing={3}>
-                <Grid item xs={12} sm={6}>
+              <Grid container spacing={5}>
+                <Grid item xs={12} sm={5}>
                   <Controller
                     name='packageCode'
                     control={form.control}
@@ -665,7 +799,7 @@ const Page = () => {
                     )}
                   />
                 </Grid>
-                <Grid item xs={12} sm={6}>
+                <Grid item xs={12} sm={7}>
                   <Controller
                     name='packageName'
                     control={form.control}
@@ -684,7 +818,7 @@ const Page = () => {
                     )}
                   />
                 </Grid>
-                <Grid item xs={12} sm={6}>
+                <Grid item xs={12} sm={5}>
                   <Controller
                     name='currency'
                     control={form.control}
@@ -709,31 +843,31 @@ const Page = () => {
                 </Grid>
               </Grid>
 
-              <Divider sx={{ my: 4 }} />
+              <Divider sx={{ my: 5 }} />
 
               {/* ---- Transactional limit ---- */}
-              <Typography variant='subtitle2' sx={{ mb: 0.5, fontWeight: 700 }}>
+              <Typography variant='subtitle2' sx={{ mb: 0.5, fontWeight: 600 }}>
                 Transactional limit
               </Typography>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>
+              <Typography variant='caption' sx={{ display: 'block', mb: 3, color: 'text.secondary' }}>
                 The most a single transaction can be.
               </Typography>
-              <Grid container spacing={3}>
+              <Grid container spacing={5}>
                 <Grid item xs={12} sm={6}>
                   {amountField('perTransactionAmount', 'Per Transaction Amount', 'Largest single transaction')}
                 </Grid>
               </Grid>
 
-              <Divider sx={{ my: 4 }} />
+              <Divider sx={{ my: 5 }} />
 
               {/* ---- Cumulative limits ---- */}
-              <Typography variant='subtitle2' sx={{ mb: 0.5, fontWeight: 700 }}>
+              <Typography variant='subtitle2' sx={{ mb: 0.5, fontWeight: 600 }}>
                 Cumulative limits
               </Typography>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 2 }}>
+              <Typography variant='caption' sx={{ display: 'block', mb: 3, color: 'text.secondary' }}>
                 Total amount and number of transactions allowed per day and per month.
               </Typography>
-              <Grid container spacing={3}>
+              <Grid container spacing={5}>
                 <Grid item xs={12} sm={6}>
                   {amountField('dailyCumulativeAmount', 'Daily Cumulative Amount', 'Total allowed per day', value =>
                     Number(value) >= Number(form.getValues('perTransactionAmount'))
@@ -762,9 +896,17 @@ const Page = () => {
                 {preview && (
                   <Grid item xs={12}>
                     <Box
-                      sx={{ p: 1.5, borderRadius: 1.5, display: 'flex', gap: 1, bgcolor: tint(0.06), color: 'primary.main' }}
+                      sx={{
+                        p: 3,
+                        borderRadius: 1.5,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 2,
+                        bgcolor: tint(0.06),
+                        color: 'primary.main'
+                      }}
                     >
-                      <InfoOutlinedIcon fontSize='small' />
+                      <InformationOutline fontSize='small' />
                       <Typography variant='body2'>{preview}</Typography>
                     </Box>
                   </Grid>
@@ -773,7 +915,7 @@ const Page = () => {
             </DialogContent>
 
             <Divider />
-            <DialogActions sx={{ px: 3, py: 2 }}>
+            <DialogActions sx={{ px: 6, py: 4, gap: 3 }}>
               <Button
                 type='button'
                 variant='outlined'

@@ -61,3 +61,7 @@ export interface IFinancialTask {
 export interface IMutationResult {
   message: string
 }
+export interface ILimitPackageSearch {
+  packageCode?: string
+  packageName?: string
+}

@@ -7,13 +7,13 @@ import {
   fetchPackagesAction
 } from 'src/store/apps/limit-package'
 import { ILimitPackagePayload } from 'src/types/apps/limitPackage'
-
+import { ILimitPackageSearch } from 'src/types/apps/limitPackage'
 
 export const useLimitPackages = () => {
   const dispatch = useDispatch<AppDispatch>()
   const store = useSelector((state: RootState) => state.limitPackage)
 
-  const fetchPackages = () => dispatch(fetchPackagesAction()).unwrap()
+  const fetchPackages = (criteria?: ILimitPackageSearch) => dispatch(fetchPackagesAction(criteria)).unwrap()
   const createPackage = (payload: ILimitPackagePayload) => dispatch(createPackageAction(payload)).unwrap()
 
   return {
