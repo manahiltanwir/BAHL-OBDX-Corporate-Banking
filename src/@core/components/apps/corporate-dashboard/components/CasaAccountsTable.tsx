@@ -185,7 +185,7 @@ const CasaAccountsTable = ({ accounts, defaultExpanded = false }: CasaAccountsTa
 
                     <TableCell align='right' sx={{ py: 3 }}>
                       <Typography variant='body2' sx={{ fontWeight: 700 }}>
-                        USD {account.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        {account.currency} {account.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </Typography>
                     </TableCell>
                   </TableRow>

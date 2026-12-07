@@ -300,14 +300,39 @@ const Page = () => {
   }
 
   const handleCopy = async () => {
-    if (!account) return
+  if (!account) return;
+
+  // 1. Agar HTTPS ya localhost hai to modern API use karein
+  if (navigator.clipboard && window.isSecureContext) {
     try {
-      await navigator.clipboard.writeText(account.accountNumber)
-      setCopied(true)
-    } catch {
-      // clipboard access can fail — fail silently
+      await navigator.clipboard.writeText(account.accountNumber);
+      setCopied(true);
+      return;
+    } catch (err) {
+      console.error('Clipboard API failed:', err);
     }
   }
+
+  // 2. Fallback: HTTP server ke liye purana tareeqa
+  try {
+    const textArea = document.createElement('textarea');
+    textArea.value = account.accountNumber;
+    textArea.style.position = 'fixed'; // Screen scroll hone se bachane ke liye
+    textArea.style.left = '-9999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    
+    if (successful) {
+      setCopied(true);
+    }
+  } catch (err) {
+    console.error('Fallback copy failed:', err);
+  }
+};
 
   if (loading) {
     return (

@@ -13,28 +13,17 @@ import { clearAll } from 'src/store/apps/view-statement'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { useRouter } from 'next/router'
 import toast from 'react-hot-toast'
+import { parseStatementResponse, formatStatementDate, StatementRow } from 'src/@core/utils/statementMapper'
 
 const BRAND_COLOR = '#15804f'
 
-// Error par page ke saath toast bhi dikhana hai? Nahi chahiye to false kar dein // (agar slice pehle se toast dikha raha ho to double toast se bachne ke liye false rakhein)
 const SHOW_ERROR_TOAST = true
-
-interface StatementEntry {
-  id: string | number
-  valueDate?: Date | undefined
-  txnDate?: Date | undefined
-  remainingBalance: number | string
-  accountNo: string
-  amount: number | string
-  postingDate: Date | undefined
-}
 
 interface FetchState {
   status: 'idle' | 'loading' | 'success' | 'error'
   message: string
 }
 
-// createAsyncThunk ka result (rejected ho to payload me backend ka message hota hai)
 type ThunkResult = { meta?: { requestStatus?: string }; payload?: unknown } | undefined
 
 const getErrorMessage = (reason: unknown) =>
@@ -44,7 +33,6 @@ const getErrorMessage = (reason: unknown) =>
     ? reason.message
     : 'Something went wrong'
 
-// Local date (yyyy-MM-dd). toISOString() UTC deta hai, is liye raat/subah ek din ka farq aa jata hai
 const toInputDate = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -75,28 +63,39 @@ const Page = () => {
   const accountNumberFromUrl = searchParams.get('accountNumber')
   const { getAll, store: accountStore } = useDashboard(null)
   const { getViewStatements, store, dispatch } = useViewStatement(null)
-  const entities = store.entities as unknown as StatementEntry[]
+  const entities = useMemo<StatementRow[]>(() => parseStatementResponse(store.entities).rows, [store.entities])
 
-  // 1. Initial state mein agar URL mein account hai toh woh, nahi toh khali string
+  const statementAccounts = useMemo(() => {
+    const seen = new Set<string>()
+    const list: { iban: string; accountNumber: string }[] = []
+
+    ;(accountStore.entities as unknown as (CasaAccount & { iban?: string })[]).forEach(acc => {
+      const iban = String(acc?.IBAN ?? acc?.iban ?? '').trim()
+
+      if (!iban || seen.has(iban)) return
+
+      seen.add(iban)
+      list.push({ iban, accountNumber: String(acc.accountNumber ?? iban) })
+    })
+
+    return list
+  }, [accountStore.entities])
+
   const [selectedAccount, setSelectedAccount] = useState(accountNumberFromUrl || '')
   const [filter, setFilter] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL')
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle', message: '' })
 
-  // From aur To dono ki max date kal ki hai (aaj ki date select nahi ho sakti), min date 6 mahine pehle ki
   const minDate = useMemo(getSixMonthsAgo, [])
   const maxDate = useMemo(getYesterday, [])
 
-  // URL wale flow me (accountNumber URL se aaye) pehle ki tarah UI hamesha dikhta rahega
   const showResults = Boolean(accountNumberFromUrl) || fetchState.status === 'success'
 
-  // EFFECT 1: Agar URL mein account number badle, toh local state ko sync karein
   useEffect(() => {
     if (accountNumberFromUrl) {
       setSelectedAccount(accountNumberFromUrl)
     }
   }, [accountNumberFromUrl])
 
-  // EFFECT 2: Dashboard accounts load karne ke liye
   useEffect(() => {
     if (!accountNumberFromUrl && userId) {
       getAll(userId)
@@ -117,7 +116,6 @@ const Page = () => {
   const watchedFromDate = watch('fromDate')
   const watchedToDate = watch('toDate')
 
-  // From date aage badhane par agar To date us se pehle reh jaye to usay From date par le aao
   useEffect(() => {
     if (watchedFromDate && watchedToDate && watchedToDate < watchedFromDate) {
       setValue('toDate', watchedFromDate)
@@ -132,7 +130,6 @@ const Page = () => {
     watchedToDate >= watchedFromDate &&
     watchedToDate <= maxDate
 
-  // HANDLERS
   const handleAccountChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'idle', message: '' })
@@ -149,7 +146,6 @@ const Page = () => {
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'loading', message: '' })
 
-    // watch() se hume humesha form ki latest values milti hain
     const apiFromDate = watchedFromDate ? `${watchedFromDate}T00:00:00.000` : ''
     const apiToDate = watchedToDate ? `${watchedToDate}T23:59:59.999` : ''
 
@@ -164,9 +160,21 @@ const Page = () => {
       const result = (await getViewStatements(selectedAccount, apiFromDate, apiToDate)) as unknown as ThunkResult
 
       if (result?.meta?.requestStatus === 'rejected') {
-        showError(result.payload) // "Statement Not Found" jaisa backend ka message
+        showError(result.payload)
 
         return
+      }
+
+      const payload = result?.payload
+
+      if (payload && typeof payload === 'object') {
+        const parsed = parseStatementResponse(payload)
+
+        if (!parsed.ok) {
+          showError(parsed.message)
+
+          return
+        }
       }
 
       setFetchState({ status: 'success', message: '' })
@@ -181,21 +189,11 @@ const Page = () => {
     year: 'numeric'
   })
 
-  const formatDate = (dateString: Date | undefined) => {
-    if (!dateString) return '-'
-
-    return new Date(dateString).toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    })
-  }
+  const formatAmount = (value: number | null) =>
+    value === null ? '-' : value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
   const filteredStatements = entities.filter(item => {
-    const amount = parseFloat(String(item.amount))
+    const amount = item.amount
 
     if (filter === 'ALL') {
       return true
@@ -212,7 +210,23 @@ const Page = () => {
     return true
   })
 
-  const totalBalanceCalculated = entities.length ? parseFloat(String(entities[0].remainingBalance)) || 0 : 0
+  const selectedAccountBalance = useMemo(() => {
+    const acc = (accountStore.entities as unknown as any[]).find(a =>
+      [a?.IBAN, a?.iban, a?.accountNumber].some(value => value && String(value) === selectedAccount)
+    )
+
+    if (!acc) return null
+
+    const rawAmount = acc.availableBalance?.amount ?? acc.balance
+
+    if (rawAmount === null || rawAmount === undefined || rawAmount === '') return null
+
+    const amount = Number(String(rawAmount).replace(/,/g, ''))
+
+    if (!Number.isFinite(amount)) return null
+
+    return { amount, currency: String(acc.availableBalance?.currency || acc.currency || 'PKR') }
+  }, [accountStore.entities, selectedAccount])
 
   const handleBack = () => {
     router.back()
@@ -248,7 +262,6 @@ const Page = () => {
 
             {!accountNumberFromUrl && (
               <Grid container spacing={2} alignItems='center' sx={{ mt: 3 }}>
-                {/* 1. Account Selector (Baki elements ke hisab se auto-grow karega) */}
                 <Grid item xs={12} md={4}>
                   <TextField
                     select
@@ -258,19 +271,14 @@ const Page = () => {
                     value={selectedAccount}
                     onChange={handleAccountChange}
                   >
-                    {accountStore.entities.map(account => {
-                      const acc = account as unknown as CasaAccount
-
-                      return (
-                        <MenuItem key={acc.IBAN} value={acc.IBAN}>
-                          {acc.accountNumber}
-                        </MenuItem>
-                      )
-                    })}
+                    {statementAccounts.map(acc => (
+                      <MenuItem key={acc.iban} value={acc.iban}>
+                        {acc.accountNumber}
+                      </MenuItem>
+                    ))}
                   </TextField>
                 </Grid>
 
-                {/* 2. From Date Input (Compact aur perfectly auto-sized) */}
                 <Grid item xs={12} sm={6} md={2.5}>
                   <InputField
                     name='fromDate'
@@ -290,7 +298,6 @@ const Page = () => {
                   />
                 </Grid>
 
-                {/* 3. To Date Input (Compact aur perfectly auto-sized) */}
                 <Grid item xs={12} sm={6} md={2.5}>
                   <InputField
                     name='toDate'
@@ -310,16 +317,15 @@ const Page = () => {
                   />
                 </Grid>
 
-                {/* 4. Button (Auto-adjusts according to contents) */}
                 <Grid item xs={12} md={3}>
                   <Button
                     variant='contained'
                     color='primary'
                     onClick={handleFetchStatements}
                     disabled={!selectedAccount || !isRangeValid || fetchState.status === 'loading'}
-                    fullWidth // Apne section ki poori width automatic occupy karega
+                    fullWidth 
                     sx={{
-                      height: '40px', // Small inputs ke sath match karne ke liye perfect height
+                      height: '40px', 
                       whiteSpace: 'nowrap',
                       textTransform: 'none',
                       fontWeight: 'bold'
@@ -331,16 +337,10 @@ const Page = () => {
               </Grid>
             )}
 
-            {/* {selectedAccount && (
-              <Typography variant='body2' sx={{ mt: 2, fontWeight:600, fontFamily: 'monospace' }}>
-                Account Number: {selectedAccount}
-              </Typography>
-            )} */}
           </Box>
           <Divider sx={{ my: 2 }} />
         </Grid>
 
-        {/* API fail (maslan Statement Not Found): UI ki jagah sirf backend ka message */}
         {fetchState.status === 'error' && (
           <Grid item xs={12}>
             <Typography variant='body1' color='text.secondary' align='center' sx={{ py: 6 }}>
@@ -349,11 +349,9 @@ const Page = () => {
           </Grid>
         )}
 
-        {/* UI sirf API success par (URL wale flow me hamesha) */}
 
 
 
-        {/* Yahan pe statement ki complete UI show hogi */}
         {showResults && (
           <>
             <Grid item xs={12}>
@@ -387,11 +385,12 @@ const Page = () => {
                       mt: 0.5
                     }}
                   >
-                    PKR{' '}
-                    {totalBalanceCalculated.toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    })}
+                    {selectedAccountBalance
+                      ? `${selectedAccountBalance.currency} ${selectedAccountBalance.amount.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        })}`
+                      : '-'}
                   </Typography>
                 </CardContent>
               </Card>
@@ -444,7 +443,7 @@ const Page = () => {
                           </TableRow>
                         ) : (
                           filteredStatements.map(row => {
-                            const amount = parseFloat(String(row.amount))
+                            const amount = row.amount
                             const isCredit = amount > 0
 
                             return (
@@ -458,7 +457,7 @@ const Page = () => {
                               >
                                 <TableCell sx={{ py: 2.5 }} align='center'>
                                   <Typography variant='body2' color='text.secondary'>
-                                    {formatDate(row?.postingDate || row?.postingDate)}
+                                    {formatStatementDate(row.postingDate)}
                                   </Typography>
                                 </TableCell>
 
@@ -468,7 +467,7 @@ const Page = () => {
                                     sx={{ fontWeight: 700, color: isCredit ? BRAND_COLOR : '#d32f2f' }}
                                     align='center'
                                   >
-                                    {isCredit ? '+' : '-'} USD{' '}
+                                    {isCredit ? '+' : '-'} {row.currency}{' '}
                                     {Math.abs(amount).toLocaleString('en-US', {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2
@@ -488,7 +487,7 @@ const Page = () => {
 
                                 <TableCell sx={{ py: 2.5 }}>
                                   <Typography variant='body2' sx={{ fontWeight: 600 }} align='center'>
-                                    USD {row.remainingBalance}.00
+                                    {row.currency} {formatAmount(row.remainingBalance)}
                                   </Typography>
                                 </TableCell>
                               </TableRow>
@@ -503,7 +502,6 @@ const Page = () => {
             </Grid>
           </>
         )}
-        {/* Yahan pe statement ki complete UI show hogi */}
       </Grid>
     </Container>
   )
