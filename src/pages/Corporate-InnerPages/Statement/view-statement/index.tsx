@@ -17,13 +17,18 @@ import { parseStatementResponse, formatStatementDate, StatementRow } from 'src/@
 
 const BRAND_COLOR = '#15804f'
 
+// Error par page ke saath toast bhi dikhana hai? Nahi chahiye to false kar dein // (agar slice pehle se toast dikha raha ho to double toast se bachne ke liye false rakhein)
 const SHOW_ERROR_TOAST = true
+
+// Statement table ki max height (px). Isse zyada rows hon to table ke andar scroll aa jata hai
+const STATEMENT_TABLE_MAX_HEIGHT = 520
 
 interface FetchState {
   status: 'idle' | 'loading' | 'success' | 'error'
   message: string
 }
 
+// createAsyncThunk ka result (rejected ho to payload me backend ka message hota hai)
 type ThunkResult = { meta?: { requestStatus?: string }; payload?: unknown } | undefined
 
 const getErrorMessage = (reason: unknown) =>
@@ -33,6 +38,7 @@ const getErrorMessage = (reason: unknown) =>
     ? reason.message
     : 'Something went wrong'
 
+// Local date (yyyy-MM-dd). toISOString() UTC deta hai, is liye raat/subah ek din ka farq aa jata hai
 const toInputDate = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -63,8 +69,11 @@ const Page = () => {
   const accountNumberFromUrl = searchParams.get('accountNumber')
   const { getAll, store: accountStore } = useDashboard(null)
   const { getViewStatements, store, dispatch } = useViewStatement(null)
+  // Dev (seedha array) aur SIT ({ code, data: [...] }) dono ka response ek hi shakl me.
+  // Slice jo bhi store kare (array ya poora body), yahan dono chalte hain
   const entities = useMemo<StatementRow[]>(() => parseStatementResponse(store.entities).rows, [store.entities])
 
+  // Dropdown ke liye accounts: IBAN dev me `iban` aur SIT me `IBAN` aata hai. IBAN ke bina wale aur duplicates nahi
   const statementAccounts = useMemo(() => {
     const seen = new Set<string>()
     const list: { iban: string; accountNumber: string }[] = []
@@ -81,21 +90,26 @@ const Page = () => {
     return list
   }, [accountStore.entities])
 
+  // 1. Initial state mein agar URL mein account hai toh woh, nahi toh khali string
   const [selectedAccount, setSelectedAccount] = useState(accountNumberFromUrl || '')
   const [filter, setFilter] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL')
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle', message: '' })
 
+  // From aur To dono ki max date kal ki hai (aaj ki date select nahi ho sakti), min date 6 mahine pehle ki
   const minDate = useMemo(getSixMonthsAgo, [])
   const maxDate = useMemo(getYesterday, [])
 
+  // URL wale flow me (accountNumber URL se aaye) pehle ki tarah UI hamesha dikhta rahega
   const showResults = Boolean(accountNumberFromUrl) || fetchState.status === 'success'
 
+  // EFFECT 1: Agar URL mein account number badle, toh local state ko sync karein
   useEffect(() => {
     if (accountNumberFromUrl) {
       setSelectedAccount(accountNumberFromUrl)
     }
   }, [accountNumberFromUrl])
 
+  // EFFECT 2: Dashboard accounts load karne ke liye
   useEffect(() => {
     if (!accountNumberFromUrl && userId) {
       getAll(userId)
@@ -116,6 +130,7 @@ const Page = () => {
   const watchedFromDate = watch('fromDate')
   const watchedToDate = watch('toDate')
 
+  // From date aage badhane par agar To date us se pehle reh jaye to usay From date par le aao
   useEffect(() => {
     if (watchedFromDate && watchedToDate && watchedToDate < watchedFromDate) {
       setValue('toDate', watchedFromDate)
@@ -130,6 +145,7 @@ const Page = () => {
     watchedToDate >= watchedFromDate &&
     watchedToDate <= maxDate
 
+  // HANDLERS
   const handleAccountChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'idle', message: '' })
@@ -140,14 +156,12 @@ const Page = () => {
     setFilter('ALL')
   }
 
-  const handleFetchStatements = async () => {
-    if (!selectedAccount || !isRangeValid) return
+  // Dono buttons (Get Statements / Today's Transactions) isi se API chalate hain
+  const loadStatements = async (apiFromDate: string, apiToDate: string) => {
+    if (!selectedAccount) return
 
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'loading', message: '' })
-
-    const apiFromDate = watchedFromDate ? `${watchedFromDate}T00:00:00.000` : ''
-    const apiToDate = watchedToDate ? `${watchedToDate}T23:59:59.999` : ''
 
     const showError = (reason: unknown) => {
       const message = getErrorMessage(reason)
@@ -160,11 +174,12 @@ const Page = () => {
       const result = (await getViewStatements(selectedAccount, apiFromDate, apiToDate)) as unknown as ThunkResult
 
       if (result?.meta?.requestStatus === 'rejected') {
-        showError(result.payload)
+        showError(result.payload) // "Statement Not Found" jaisa backend ka message
 
         return
       }
 
+      // Kuch backends fail par bhi HTTP 200 dete hain (body me code != 200). Aisa ho to bhi error dikhao
       const payload = result?.payload
 
       if (payload && typeof payload === 'object') {
@@ -181,6 +196,23 @@ const Page = () => {
     } catch (error) {
       showError(error)
     }
+  }
+
+  const handleFetchStatements = () => {
+    if (!selectedAccount || !isRangeValid) return
+
+    // watch() se hume humesha form ki latest values milti hain
+    loadStatements(
+      watchedFromDate ? `${watchedFromDate}T00:00:00.000` : '',
+      watchedToDate ? `${watchedToDate}T23:59:59.999` : ''
+    )
+  }
+
+  // Sirf aaj ki date (local) ki transactions. Form ki dates aur unki limits (kal tak) is par lagoo nahi hoti
+  const handleTodaysTransactions = () => {
+    const today = toInputDate(new Date())
+
+    loadStatements(`${today}T00:00:00.000`, `${today}T23:59:59.999`)
   }
 
   const todayDate = new Date().toLocaleDateString('en-US', {
@@ -210,6 +242,8 @@ const Page = () => {
     return true
   })
 
+  // Card me selected account ka available balance. SIT: availableBalance.amount (+ currency).
+  // Dev me availableBalance object nahi aata, wahan flat balance / currency use hote hain
   const selectedAccountBalance = useMemo(() => {
     const acc = (accountStore.entities as unknown as any[]).find(a =>
       [a?.IBAN, a?.iban, a?.accountNumber].some(value => value && String(value) === selectedAccount)
@@ -262,7 +296,8 @@ const Page = () => {
 
             {!accountNumberFromUrl && (
               <Grid container spacing={2} alignItems='center' sx={{ mt: 3 }}>
-                <Grid item xs={12} md={4}>
+                {/* 1. Account Selector (Baki elements ke hisab se auto-grow karega) */}
+                <Grid item xs={12} md={3}>
                   <TextField
                     select
                     fullWidth
@@ -279,7 +314,8 @@ const Page = () => {
                   </TextField>
                 </Grid>
 
-                <Grid item xs={12} sm={6} md={2.5}>
+                {/* 2. From Date Input (Compact aur perfectly auto-sized) */}
+                <Grid item xs={12} sm={6} md={2}>
                   <InputField
                     name='fromDate'
                     label='From Date'
@@ -298,7 +334,8 @@ const Page = () => {
                   />
                 </Grid>
 
-                <Grid item xs={12} sm={6} md={2.5}>
+                {/* 3. To Date Input (Compact aur perfectly auto-sized) */}
+                <Grid item xs={12} sm={6} md={2}>
                   <InputField
                     name='toDate'
                     label='To Date'
@@ -317,15 +354,16 @@ const Page = () => {
                   />
                 </Grid>
 
-                <Grid item xs={12} md={3}>
+                {/* 4. Button (Auto-adjusts according to contents) */}
+                <Grid item xs={12} sm={6} md={2.5}>
                   <Button
                     variant='contained'
                     color='primary'
                     onClick={handleFetchStatements}
                     disabled={!selectedAccount || !isRangeValid || fetchState.status === 'loading'}
-                    fullWidth 
+                    fullWidth // Apne section ki poori width automatic occupy karega
                     sx={{
-                      height: '40px', 
+                      height: '40px', // Small inputs ke sath match karne ke liye perfect height
                       whiteSpace: 'nowrap',
                       textTransform: 'none',
                       fontWeight: 'bold'
@@ -334,13 +372,38 @@ const Page = () => {
                     Get Statements
                   </Button>
                 </Grid>
+
+                {/* 5. Sirf aaj ki transactions */}
+                <Grid item xs={12} sm={6} md={2.5}>
+                  <Button
+                    variant='outlined'
+                    color='primary'
+                    onClick={handleTodaysTransactions}
+                    disabled={!selectedAccount || fetchState.status === 'loading'}
+                    fullWidth
+                    sx={{
+                      height: '40px',
+                      whiteSpace: 'nowrap',
+                      textTransform: 'none',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    Today&apos;s Transactions
+                  </Button>
+                </Grid>
               </Grid>
             )}
 
+            {/* {selectedAccount && (
+              <Typography variant='body2' sx={{ mt: 2, fontWeight:600, fontFamily: 'monospace' }}>
+                Account Number: {selectedAccount}
+              </Typography>
+            )} */}
           </Box>
           <Divider sx={{ my: 2 }} />
         </Grid>
 
+        {/* API fail (maslan Statement Not Found): UI ki jagah sirf backend ka message */}
         {fetchState.status === 'error' && (
           <Grid item xs={12}>
             <Typography variant='body1' color='text.secondary' align='center' sx={{ py: 6 }}>
@@ -349,9 +412,11 @@ const Page = () => {
           </Grid>
         )}
 
+        {/* UI sirf API success par (URL wale flow me hamesha) */}
 
 
 
+        {/* Yahan pe statement ki complete UI show hogi */}
         {showResults && (
           <>
             <Grid item xs={12}>
@@ -411,8 +476,9 @@ const Page = () => {
             <Grid item xs={12}>
               <Card>
                 <CardContent sx={{ p: 0 }}>
-                  <TableContainer>
-                    <Table>
+                  {/* Zyada rows aane par table apni height tak rehta hai aur andar scroll hota hai, header upar chipka rehta hai */}
+                  <TableContainer sx={{ maxHeight: STATEMENT_TABLE_MAX_HEIGHT, overflowY: 'auto' }}>
+                    <Table stickyHeader>
                       <TableHead>
                         <TableRow>
                           {['Value Date', 'Amount', 'Account Number'].map(label => (
@@ -502,6 +568,7 @@ const Page = () => {
             </Grid>
           </>
         )}
+        {/* Yahan pe statement ki complete UI show hogi */}
       </Grid>
     </Container>
   )

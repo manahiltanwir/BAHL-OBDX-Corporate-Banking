@@ -385,9 +385,9 @@ const Page = () => {
 
             <Divider sx={{ my: 3 }} />
 
-            <Typography variant='caption' color='text.secondary'>
+            {/* <Typography variant='caption' color='text.secondary'>
               Account
-            </Typography>
+            </Typography> */}
             <FormControl fullWidth sx={{ mt: 0.5 }} disabled={availableAccounts.length === 0}>
               <Select
                 displayEmpty
@@ -396,7 +396,7 @@ const Page = () => {
                 sx={{ fontSize: '1.05rem', fontWeight: 600, '& .MuiSelect-select': { py: 1.5 } }}
                 MenuProps={{ PaperProps: { style: { maxHeight: 320 } } }}
                 renderValue={() => (
-                  <Typography component='span' sx={{ fontSize: '1.05rem', fontWeight: 600, color: 'text.disabled' }}>
+                  <Typography component='span' sx={{ fontSize: '1.05rem', color: 'text.disabled' }}>
                     Choose an account
                   </Typography>
                 )}
@@ -407,8 +407,9 @@ const Page = () => {
                   </MenuItem>
                 )}
                 {availableAccounts.map(acc => (
-                  <MenuItem key={acc.accountNumber} value={acc.accountNumber} sx={{ fontSize: '1.05rem', fontWeight: 600 }}>
-                    {acc.accountTitle} — {acc.accountNumber}
+                  <MenuItem key={acc.accountNumber} value={acc.accountNumber} sx={{ fontSize: '1.05rem' }}>
+                    {/* {acc.accountTitle} — {acc.accountNumber} */}
+                    {acc.accountNumber}
                   </MenuItem>
                 ))}
               </Select>
