@@ -57,7 +57,7 @@ export const useViewStatement = (serviceId: string | null) => {
     fromDate: string,
     toDate: string
   ) => {
-    dispatch(
+    return dispatch(
       fetchAllAction({
         accountNumber,
         fromDate,

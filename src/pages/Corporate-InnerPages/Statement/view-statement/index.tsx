@@ -95,6 +95,9 @@ const Page = () => {
   const [filter, setFilter] = useState<'ALL' | 'CREDIT' | 'DEBIT'>('ALL')
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle', message: '' })
 
+  // API ka jawab (success ya fail) aane tak dono buttons aur account LOV disable rehte hain
+  const isLoading = fetchState.status === 'loading'
+
   // From aur To dono ki max date kal ki hai (aaj ki date select nahi ho sakti), min date 6 mahine pehle ki
   const minDate = useMemo(getSixMonthsAgo, [])
   const maxDate = useMemo(getYesterday, [])
@@ -147,6 +150,8 @@ const Page = () => {
 
   // HANDLERS
   const handleAccountChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (isLoading) return
+
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'idle', message: '' })
 
@@ -158,7 +163,7 @@ const Page = () => {
 
   // Dono buttons (Get Statements / Today's Transactions) isi se API chalate hain
   const loadStatements = async (apiFromDate: string, apiToDate: string) => {
-    if (!selectedAccount) return
+    if (!selectedAccount || isLoading) return
 
     dispatch(clearAll({ id: '1' }))
     setFetchState({ status: 'loading', message: '' })
@@ -305,6 +310,7 @@ const Page = () => {
                     label='Select Account'
                     value={selectedAccount}
                     onChange={handleAccountChange}
+                    disabled={isLoading}
                   >
                     {statementAccounts.map(acc => (
                       <MenuItem key={acc.iban} value={acc.iban}>
@@ -360,7 +366,7 @@ const Page = () => {
                     variant='contained'
                     color='primary'
                     onClick={handleFetchStatements}
-                    disabled={!selectedAccount || !isRangeValid || fetchState.status === 'loading'}
+                    disabled={!selectedAccount || !isRangeValid || isLoading}
                     fullWidth // Apne section ki poori width automatic occupy karega
                     sx={{
                       height: '40px', // Small inputs ke sath match karne ke liye perfect height
@@ -379,7 +385,7 @@ const Page = () => {
                     variant='outlined'
                     color='primary'
                     onClick={handleTodaysTransactions}
-                    disabled={!selectedAccount || fetchState.status === 'loading'}
+                    disabled={!selectedAccount || isLoading}
                     fullWidth
                     sx={{
                       height: '40px',
