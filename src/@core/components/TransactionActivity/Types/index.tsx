@@ -17,7 +17,20 @@ export interface RequestApprover {
   name: string
   action?: string
   remarks?: string
+  actionDate?: string
   sequenceNo: number
+}
+
+export interface PayloadTable {
+  columns: string[]
+  rows: Record<string, string>[]
+}
+
+export interface PayloadEntry {
+  key: string
+  value: string
+  table?: PayloadTable
+  fields?: PayloadEntry[]
 }
 
 export interface ApprovalRequest {
@@ -42,6 +55,7 @@ export interface ApprovalRequest {
   step?: number
   workflowId?: number
   approvers?: RequestApprover[]
+  payload?: PayloadEntry[]
 }
 
 export const statusChipStyle: Record<RequestStatus, { label: string; bg: string }> = {

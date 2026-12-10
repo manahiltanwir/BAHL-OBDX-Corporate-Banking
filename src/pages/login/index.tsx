@@ -1,10 +1,8 @@
-// ** React Imports
-import { useState, ReactNode, ChangeEvent, KeyboardEvent, useRef, ClipboardEvent } from 'react'
+import { useState, ReactNode } from 'react'
 import Link from 'next/link'
 import MuiLink from '@mui/material/Link'
 import { keyframes } from '@emotion/react'
 import LoadingButton from '@mui/lab/LoadingButton'
-import Checkbox from '@mui/material/Checkbox'
 import { InputField } from 'src/@core/components/form'
 import Box from '@mui/material/Box'
 import FormControl from '@mui/material/FormControl'
@@ -21,29 +19,22 @@ import {
   IconButton,
   InputAdornment,
   OutlinedInput,
-  CircularProgress,
   InputLabel,
   FormHelperText
 } from '@mui/material'
 import { EyeOffOutline, EyeOutline } from 'mdi-material-ui'
 
-// ** Third Party Imports
 import * as yup from 'yup'
 import { useForm, Controller } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import toast from 'react-hot-toast'
 
-// ** Hooks
 import { useAuth } from 'src/hooks/useAuth'
 
-// ** Layout Import
 import BlankLayout from 'src/@core/layouts/BlankLayout'
-import ChangeOtp from '../settings/change-password/change-otp'
 import OtpVerification from 'src/@core/components/common/OtpVerification'
 import themeConfig from 'src/configs/themeConfig'
 
-
-// ** Animation
 const gradientAnimation = keyframes`
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
@@ -78,11 +69,11 @@ const styles = {
     color: '#fff',
     p: 6,
     flexDirection: 'column',
-    textAlign: "center"
+    textAlign: 'center'
   },
   logo: { backgroundColor: '#fff', display: 'inline-block', padding: '15px', borderRadius: '12px', mb: 6 },
   heading: { color: '#fff', fontSize: { xs: 15, md: 25 }, fontWeight: 500, lineHeight: 1.2, mt: 2, mb: 4 },
-  description: { color: 'rgba(255,255,255,0.9)', fontSize: '16px', lineHeight: 1.6, },
+  description: { color: 'rgba(255,255,255,0.9)', fontSize: '16px', lineHeight: 1.6 },
   footer: { mt: 'auto', pt: 5, color: 'rgba(255,255,255,0.8)', fontSize: '13px' },
   rightPanel: {
     width: { xs: '100%', md: '58%' },
@@ -140,7 +131,6 @@ const FormControlLabel = styled(MuiFormControlLabel)<FormControlLabelProps>(({ t
   '& .MuiFormControlLabel-label': { fontSize: '0.875rem', color: theme.palette.text.secondary }
 }))
 
-// ** Validation Schemas
 const usernameRegex = /^[a-zA-Z0-9_.]{3,16}$/
 
 const loginSchema = yup.object().shape({
@@ -151,9 +141,21 @@ const loginSchema = yup.object().shape({
   password: yup.string().min(5, 'Password must be at least 5 characters').required('Password is required')
 })
 
+const passwordPolicy = yup
+  .string()
+  .required('New password is required')
+  .min(12, 'Password must be at least 12 characters')
+  .matches(/[A-Z]/, 'Password must contain at least one uppercase letter')
+  .matches(/[a-z]/, 'Password must contain at least one lowercase letter')
+  .matches(/[0-9]/, 'Password must contain at least one number')
+  .matches(/[^A-Za-z0-9]/, 'Password must contain at least one special character')
+
 const changePasswordSchema = yup.object().shape({
   currentPassword: yup.string().required('Current password is required'),
-  newPassword: yup.string().min(5, 'Password must be at least 5 characters').required('New password is required'),
+  newPassword: passwordPolicy.notOneOf(
+    [yup.ref('currentPassword')],
+    'New password must be different from current password'
+  ),
   confirmPassword: yup
     .string()
     .oneOf([yup.ref('newPassword')], 'Passwords do not match')
@@ -175,40 +177,45 @@ const PasswordInput = ({
   field,
   placeholder = 'Password',
   error,
-  helperText
+  helperText,
+  label,
+  id
 }: {
   field: any
   placeholder?: string
   error?: boolean
   helperText?: string
+  label?: string
+  id?: string
 }) => {
   const [show, setShow] = useState(false)
 
   return (
     <FormControl fullWidth error={error} variant='outlined'>
-      <InputLabel htmlFor='auth-password'>Password</InputLabel>
+      {label && <InputLabel htmlFor={id}>{label}</InputLabel>}
       <OutlinedInput
         {...field}
         inputRef={field.ref}
-        id='auth-password'
+        id={id}
         fullWidth
-        label={'Password'}
+        label={label}
         error={error}
         placeholder={placeholder}
         type={show ? 'text' : 'password'}
         endAdornment={
           <InputAdornment position='end'>
-            <IconButton onClick={() => setShow(!show)}>{show ? <EyeOutline /> : <EyeOffOutline />}</IconButton>
+            <IconButton onClick={() => setShow(!show)} edge='end'>
+              {show ? <EyeOutline /> : <EyeOffOutline />}
+            </IconButton>
           </InputAdornment>
         }
         sx={styles.passwordField}
       />
-      {error && <FormHelperText>{helperText}</FormHelperText>}
+      {error && helperText && <FormHelperText>{helperText}</FormHelperText>}
     </FormControl>
   )
 }
 
-// ** Change Password Modal
 const ChangePasswordModal = ({
   open,
   onClose,
@@ -224,8 +231,7 @@ const ChangePasswordModal = ({
   const {
     control,
     handleSubmit,
-    reset,
-    formState: { errors }
+    reset
   } = useForm<ChangePasswordFormData>({
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
     mode: 'onBlur',
@@ -248,11 +254,8 @@ const ChangePasswordModal = ({
       token,
       (error: any) => {
         setSubmitting(false)
-        toast.error(error?.message || 'Failed to change password')
       }
     )
-    // On success, AuthContext's saveLogin() redirects the user itself,
-    // so there's nothing further to do here.
   }
 
   return (
@@ -269,13 +272,15 @@ const ChangePasswordModal = ({
             <Controller
               name='currentPassword'
               control={control}
-              render={({ field }) => <PasswordInput field={field} error={!!errors.currentPassword} />}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  field={field}
+                  id='current-password'
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
             />
-            {errors.currentPassword && (
-              <Typography color='error' sx={{ fontSize: 12, mt: 0.5 }}>
-                {errors.currentPassword.message}
-              </Typography>
-            )}
           </FormControl>
 
           <FormControl fullWidth>
@@ -283,13 +288,18 @@ const ChangePasswordModal = ({
             <Controller
               name='newPassword'
               control={control}
-              render={({ field }) => <PasswordInput field={field} error={!!errors.newPassword} />}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  field={field}
+                  id='new-password'
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
             />
-            {errors.newPassword && (
-              <Typography color='error' sx={{ fontSize: 12, mt: 0.5 }}>
-                {errors.newPassword.message}
-              </Typography>
-            )}
+            <FormHelperText sx={{ mx: 0 }}>
+              Min 12 characters, with uppercase, lowercase, number and special character.
+            </FormHelperText>
           </FormControl>
 
           <FormControl fullWidth>
@@ -297,13 +307,15 @@ const ChangePasswordModal = ({
             <Controller
               name='confirmPassword'
               control={control}
-              render={({ field }) => <PasswordInput field={field} error={!!errors.confirmPassword} />}
+              render={({ field, fieldState }) => (
+                <PasswordInput
+                  field={field}
+                  id='confirm-password'
+                  error={!!fieldState.error}
+                  helperText={fieldState.error?.message}
+                />
+              )}
             />
-            {errors.confirmPassword && (
-              <Typography color='error' sx={{ fontSize: 12, mt: 0.5 }}>
-                {errors.confirmPassword.message}
-              </Typography>
-            )}
           </FormControl>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3 }}>
@@ -319,9 +331,7 @@ const ChangePasswordModal = ({
   )
 }
 
-// ** Main Login Page
 const LoginPage = () => {
-
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const [forceChangeToken, setForceChangeToken] = useState('')
 
@@ -331,7 +341,6 @@ const LoginPage = () => {
 
   const {
     control,
-    setError,
     handleSubmit,
     formState: { errors },
     setFocus
@@ -349,32 +358,33 @@ const LoginPage = () => {
 
   const [otps, setOtps] = useState<string[]>(Array(OTP_LENGTH).fill(''))
 
-  const [userDetails, setUserDetails] = useState({ username: '', password: '', challengeId: '', verificationToken: '', otp: '' })
-
-
+  const [userDetails, setUserDetails] = useState({
+    username: '',
+    password: '',
+    challengeId: '',
+    verificationToken: '',
+    otp: ''
+  })
 
   const onSubmit = (data: LoginFormData) => {
     const { username, password } = data
 
     auth.login({ username, password }, (error: any) => {
-
       if (error?.error_code === 'CHANGE_PASSWORD_REQUIRED') {
         setForceChangeToken(error?.accessToken || '')
         setChangePasswordOpen(true)
-        return;
+        return
       }
       if (error?.response?.data?.error_code === 'OTP_REQUIRED') {
-        const headers = error.response.headers;
-        const challengeId = headers['x-2fa-challenge-id'];
-        const verificationToken = headers['x-2fa-verification-token'];
+        const headers = error.response.headers
+        const challengeId = headers['x-2fa-challenge-id']
+        const verificationToken = headers['x-2fa-verification-token']
 
         setUserDetails({ challengeId, verificationToken, password, username, otp: otps.join('') })
-        console.log("Challenge ID ", challengeId);
-        console.log("Verification Token ", verificationToken);
-        setIsOTPRequired(true);
-        return;
+        setIsOTPRequired(true)
+        return
       }
-      setError('password', { type: 'manual', message: error?.message || 'Invalid credentials!' })
+
       toast.error(error?.message || 'Invalid credentials!')
     })
   }
@@ -385,17 +395,21 @@ const LoginPage = () => {
       otp: otps.join('')
     }
     setUserDetails(updatedUserDetails)
-    auth.login({ username: userDetails.username, password: userDetails.password }, (error: any) => {
-      if (error?.error_code === 'CHANGE_PASSWORD_REQUIRED') {
-        setForceChangeToken(error?.accessToken || '')
-        setChangePasswordOpen(true)
-        setIsOTPRequired(false)
-        return;
-      }
-      toast.error(error?.message || 'Invalid OTP')
-    }, 'OTP', updatedUserDetails)
+    auth.login(
+      { username: userDetails.username, password: userDetails.password },
+      (error: any) => {
+        if (error?.error_code === 'CHANGE_PASSWORD_REQUIRED') {
+          setForceChangeToken(error?.accessToken || '')
+          setChangePasswordOpen(true)
+          setIsOTPRequired(false)
+          return
+        }
+        toast.error(error?.message || 'Invalid OTP')
+      },
+      'OTP',
+      updatedUserDetails
+    )
   }
-
 
   return (
     <Box sx={styles.page}>
@@ -415,12 +429,7 @@ const LoginPage = () => {
               {/* <Box sx={styles.logo}>
                 <img src='/images/pages/alhabib.png' alt='Bank AL Habib' style={{ height: '50px' }} />
               </Box> */}
-              <Typography
-                sx={styles.heading}
-              // sx={{
-              //   fontSize: { xs: 30, md: 20 }
-              // }}
-              >
+              <Typography sx={styles.heading}>
                 Welcome to
                 <br />
                 <Typography
@@ -492,7 +501,13 @@ const LoginPage = () => {
                   name='password'
                   control={control}
                   render={({ field, fieldState }) => (
-                    <PasswordInput field={field} error={!!errors.password} helperText={fieldState.error?.message} />
+                    <PasswordInput
+                      field={field}
+                      id='auth-password'
+                      label='Password'
+                      error={!!errors.password}
+                      helperText={fieldState.error?.message}
+                    />
                   )}
                 />
 
@@ -503,17 +518,6 @@ const LoginPage = () => {
                     </MuiLink>
                   </Link>
                 </Box>
-
-                {/* <FormControlLabel
-                  control={
-                    <Checkbox
-                      size='small'
-                      sx={{ color: '#C4C4C4', '&.Mui-checked': { color: '#009B63' } }}
-                    />
-                  }
-                  label='Remember device'
-                  sx={styles.remeberDeviceText}
-                /> */}
 
                 <LoadingButton
                   fullWidth
