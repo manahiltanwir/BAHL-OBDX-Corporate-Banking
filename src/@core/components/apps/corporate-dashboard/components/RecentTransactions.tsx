@@ -77,6 +77,8 @@ const RecentTransactions = ({
   const currentAccount = selectedAccount ?? localAccount
 
   const handleAccountChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (loading) return
+
     const value = event.target.value
 
     setLocalAccount(value)
@@ -127,6 +129,7 @@ const RecentTransactions = ({
             label="Select Account"
             value={currentAccount}
             onChange={handleAccountChange}
+            disabled={loading}
           >
             {accounts.map(account => (
               <MenuItem key={account.value} value={account.value}>
