@@ -10,11 +10,11 @@ const Services = {
   getUsers(body: AdminUserManagementForm): Promise<AxiosResponse> {
     return requests.post(`/usermanagement-service/admins/search`, body)
   },
-  resendUsername(userId: string): Promise<AxiosResponse> {
-    return requests.post(`/usermanagement-service/admins/resendusername/${userId}`)
+  resendUsername(userId: string, username?: string): Promise<AxiosResponse> {
+    return requests.post(`/usermanagement-service/admins/resendusername/${userId}`, { username })
   },
-  resetPassword(userId: string): Promise<AxiosResponse> {
-    return requests.post(`/usermanagement-service/admins/resetpassword/${userId}`)
+  resetPassword(userId: string, username?: string): Promise<AxiosResponse> {
+    return requests.post(`/usermanagement-service/admins/resetpassword/${userId}`, { username })
   },
   getById(id: string): Promise<AxiosResponse> {
     return requests.get(`/usermanagement-service/admins/search/userid/${id}`)
