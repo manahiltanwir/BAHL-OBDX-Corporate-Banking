@@ -18,6 +18,17 @@ import UserServices from 'src/services/Userservices'
 import { useAuth } from 'src/hooks/useAuth'
 import ConfirmDialog from 'src/@core/components/Confirmdialog'
 
+const PASSWORD_HINT = 'Min 12 characters, with uppercase, lowercase, number and special character.'
+
+const validatePasswordPolicy = (password: string): string => {
+  if (password.length < 12) return 'Password must be at least 12 characters'
+  if (!/[A-Z]/.test(password)) return 'Password must contain at least one uppercase letter'
+  if (!/[a-z]/.test(password)) return 'Password must contain at least one lowercase letter'
+  if (!/[0-9]/.test(password)) return 'Password must contain at least one number'
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password must contain at least one special character'
+
+  return ''
+}
 
 interface PasswordFieldProps {
   label: string
@@ -29,6 +40,7 @@ interface PasswordFieldProps {
   onToggleVisible: () => void
   autoFocus?: boolean
   helperText?: string
+  error?: boolean
 }
 
 const PasswordField = ({
@@ -40,7 +52,8 @@ const PasswordField = ({
   onChange,
   onToggleVisible,
   autoFocus,
-  helperText
+  helperText,
+  error
 }: PasswordFieldProps) => (
   <Box>
     <Typography variant='body2' sx={{ mb: 1.5, fontWeight: 600 }}>
@@ -53,6 +66,7 @@ const PasswordField = ({
       disabled={disabled}
       placeholder={placeholder}
       type={visible ? 'text' : 'password'}
+      error={error}
       helperText={helperText}
       onChange={event => onChange(event.target.value)}
       InputProps={{
@@ -86,6 +100,15 @@ const ChangePassword = () => {
   const [success, setSuccess] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
+  // Live field-level messages (shown only after the user starts typing)
+  const newPasswordPolicyError = newPassword ? validatePasswordPolicy(newPassword) : ''
+  const sameAsCurrentError =
+    newPassword && currentPassword && newPassword === currentPassword
+      ? 'New password must be different from current password'
+      : ''
+  const newPasswordError = newPasswordPolicyError || sameAsCurrentError
+  const confirmError = confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match' : ''
+
   const clearMessages = () => {
     setError('')
     setSuccess('')
@@ -106,6 +129,19 @@ const ChangePassword = () => {
 
     if (!currentPassword || !newPassword || !confirmPassword) {
       setError('Please fill in all password fields.')
+
+      return
+    }
+
+    const policyError = validatePasswordPolicy(newPassword)
+    if (policyError) {
+      setError(policyError)
+
+      return
+    }
+
+    if (newPassword === currentPassword) {
+      setError('New password must be different from current password.')
 
       return
     }
@@ -227,6 +263,8 @@ const ChangePassword = () => {
                   value={newPassword}
                   disabled={loading}
                   visible={visible.new}
+                  error={!!newPasswordError}
+                  helperText={newPasswordError || PASSWORD_HINT}
                   onChange={value => {
                     setNewPassword(value)
                     if (error) setError('')
@@ -242,6 +280,8 @@ const ChangePassword = () => {
                   value={confirmPassword}
                   disabled={loading}
                   visible={visible.confirm}
+                  error={!!confirmError}
+                  helperText={confirmError}
                   onChange={value => {
                     setConfirmPassword(value)
                     if (error) setError('')

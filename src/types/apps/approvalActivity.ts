@@ -32,6 +32,8 @@ export interface ApprovalApproverApi {
   action: string | null
   remarks: string | null
   sequenceNo: number
+  actionDate?: string | null
+
 }
 
 export interface ApprovalActivityApi {
@@ -56,6 +58,7 @@ export interface ApprovalActivityApi {
   remarks: string | null
   approvers?: ApprovalApproverApi[] | null
   workflowId?: number | null
+  payload?: string | null
   details?: string | null
   amount?: number | null
   currency?: string | null

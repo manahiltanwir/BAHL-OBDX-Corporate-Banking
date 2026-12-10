@@ -143,7 +143,7 @@ const Page = () => {
           })
         }
       })
-      .catch(() => {})
+      .catch(() => { })
   }
 
   const handleCloseModal = () => {
@@ -159,15 +159,15 @@ const Page = () => {
   }
 
   const handleLockUser = () => {
-    updateUserStatus(query.id as string, { isLocked: 'Y' } as UserManagementForm)
+    updateUserStatus(query.id as string, { isLocked: 'Y', username: userDTO?.username } as UserManagementForm)
   }
 
   const handleUnlockUser = () => {
-    updateUserStatus(query.id as string, { isLocked: 'N' } as UserManagementForm)
+    updateUserStatus(query.id as string, { isLocked: 'N', username: userDTO?.username } as UserManagementForm)
   }
-
+  
   const handleResetPassword = () => {
-    UserManagementService.resetPassword(query.id as string)
+    UserManagementService.resetPassword(query.id as string, userDTO?.username)
       .then(res => {
         toast.success(getMessage(res.data, 'Password reset successfully.'))
       })
@@ -177,7 +177,8 @@ const Page = () => {
   }
 
   const handleResetUsername = () => {
-    UserManagementService.resendUsername(query.id as string)
+    UserManagementService.resendUsername(query.id as string, userDTO?.username)
+
       .then(res => {
         toast.success(getMessage(res.data, 'Username sent successfully.'))
       })

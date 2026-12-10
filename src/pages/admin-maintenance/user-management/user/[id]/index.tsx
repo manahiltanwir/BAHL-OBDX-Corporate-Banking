@@ -41,15 +41,15 @@ const Page = () => {
   }, [query.id])
 
   const handleLockUser = () => {
-    updateUserStatus(query.id as string, { isLocked: 'Y' } as AdminUserManagementForm)
+    updateUserStatus(query.id as string, { isLocked: 'Y',username: user?.username } as AdminUserManagementForm)
   }
 
   const handleUnlockUser = () => {
-    updateUserStatus(query.id as string, { isLocked: 'N' } as AdminUserManagementForm)
+    updateUserStatus(query.id as string, { isLocked: 'N',username: user?.username } as AdminUserManagementForm)
   }
 
   const handleResetPassword = () => {
-    AdminUserManagementService.resetPassword(query.id as string)
+        AdminUserManagementService.resetPassword(query.id as string, user?.username)
       .then(res => {
         toast.success(getMessage(res.data, 'Password reset successfully.'))
       })
@@ -58,7 +58,7 @@ const Page = () => {
       })
   }
   const handleResetUsername = () => {
-    AdminUserManagementService.resendUsername(query.id as string)
+    AdminUserManagementService.resendUsername(query.id as string, user?.username)
       .then(res => {
         toast.success(getMessage(res.data, 'Username sent successfully.'))
       })

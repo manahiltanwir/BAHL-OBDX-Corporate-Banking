@@ -9,7 +9,13 @@ import {
 
 import { useAuth } from 'src/hooks/useAuth'
 import { ApprovalActionType, ApprovalActivityApi, ApprovalApproverApi } from 'src/types/apps/approvalActivity'
-import { ApprovalRequest, RequestApprover, RequestStatus } from 'src/@core/components/TransactionActivity/Types'
+import {
+  ApprovalRequest,
+  PayloadEntry,
+  PayloadTable,
+  RequestApprover,
+  RequestStatus
+} from 'src/@core/components/TransactionActivity/Types'
 
 const CHECKER_ROLE = 'Checker User'
 
@@ -47,8 +53,83 @@ const toApprovers = (list?: ApprovalApproverApi[] | null): RequestApprover[] =>
       name: [approver.firstName, approver.lastName].filter(Boolean).join(' ').trim() || approver.approverTargetId,
       action: approver.action?.trim().toUpperCase() || undefined,
       remarks: approver.remarks?.trim() || undefined,
+      actionDate: formatDateTime(approver.actionDate),
       sequenceNo: approver.sequenceNo
     }))
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const stringifyValue = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return '-'
+  if (typeof value === 'object') return JSON.stringify(value)
+
+  return String(value)
+}
+
+const toPayloadTable = (list: unknown[]): PayloadTable | null => {
+  if (list.length === 0 || !list.every(isPlainObject)) return null
+
+  const rowsData = list as Record<string, unknown>[]
+  const columns: string[] = []
+
+  rowsData.forEach(row =>
+    Object.keys(row).forEach(key => {
+      if (!columns.includes(key)) columns.push(key)
+    })
+  )
+
+  const rows = rowsData.map(row =>
+    columns.reduce<Record<string, string>>((acc, column) => {
+      acc[column] = stringifyValue(row[column])
+
+      return acc
+    }, {})
+  )
+
+  return { columns, rows }
+}
+
+const toPayloadEntry = (key: string, value: unknown): PayloadEntry => {
+  if (isPlainObject(value)) {
+    const fields = Object.entries(value).map(([fieldKey, fieldValue]) => toPayloadEntry(fieldKey, fieldValue))
+
+    return fields.length > 0 ? { key, value: '', fields } : { key, value: '-' }
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return { key, value: '-' }
+
+    const table = toPayloadTable(value)
+    if (table) return { key, value: '', table }
+
+    if (value.every(item => item === null || typeof item !== 'object')) {
+      return { key, value: value.map(stringifyValue).join(', ') }
+    }
+  }
+
+  return { key, value: stringifyValue(value) }
+}
+
+const toPayloadEntries = (payload?: string | null): PayloadEntry[] => {
+  if (!payload || !payload.trim()) return []
+
+  try {
+    const parsed: unknown = JSON.parse(payload)
+
+    if (isPlainObject(parsed)) {
+      return Object.entries(parsed).map(([key, value]) => toPayloadEntry(key, value))
+    }
+
+    if (Array.isArray(parsed)) {
+      return [toPayloadEntry('Records', parsed)]
+    }
+
+    return [{ key: 'Payload', value: stringifyValue(parsed) }]
+  } catch (error) {
+    return [{ key: 'Payload', value: payload }]
+  }
+}
 
 const toApprovalRequest = (item: ApprovalActivityApi): ApprovalRequest | null => {
   const status = toRequestStatus(item.activityStatus)
@@ -79,7 +160,8 @@ const toApprovalRequest = (item: ApprovalActivityApi): ApprovalRequest | null =>
     contextId: item.contextId,
     step: item.currentStepSequence,
     workflowId: item.workflowId ?? undefined,
-    approvers
+    approvers,
+    payload: toPayloadEntries(item.payload)
   }
 }
 
