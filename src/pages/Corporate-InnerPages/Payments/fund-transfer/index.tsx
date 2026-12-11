@@ -47,11 +47,7 @@ const emptyBeneficiaryFields = {
 }
 
 const currencyOptions = [
-  { value: 'usd', label: 'USD' },
-  { value: 'pkr', label: 'PKR' },
-  { value: 'aed', label: 'AED' },
-  { value: 'sar', label: 'SAR' },
-  { value: 'gbp', label: 'GBP' }
+  { value: 'usd', label: 'USD' }
 ]
 
 const StyledFormCard = styled(Card)(({ theme }) => ({

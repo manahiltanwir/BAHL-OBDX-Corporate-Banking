@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { styled, useTheme, alpha } from '@mui/material/styles'
-import { Box, Button, Card, Divider, Grid, InputAdornment, MenuItem, Tab, Tabs, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Card, Chip, Divider, Grid, IconButton, InputAdornment, MenuItem, Tab, Tabs, TextField, Typography } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
@@ -11,12 +11,25 @@ import PublicIcon from '@mui/icons-material/Public'
 import CategoryIcon from '@mui/icons-material/Category'
 import GroupsIcon from '@mui/icons-material/Groups'
 import PaymentsIcon from '@mui/icons-material/Payments'
+import NotesIcon from '@mui/icons-material/Notes'
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
+import AttachFileIcon from '@mui/icons-material/AttachFile'
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import LoadingButton from '@mui/lab/LoadingButton'
 import { useAuth } from 'src/hooks/useAuth'
 import { useDashboard } from 'src/@core/hooks/apps/useDashboard'
 import { countryOptions, purposeOptions, normalizeCountry } from 'src/@core/utils/ofttPayment'
 import useOfttBeneficiary from 'src/@core/hooks/apps/useOfttBeneficiary'
 import { TransferFromAccount } from 'src/types/apps/internalFundTrasnfer'
+import { getExchangeRate, getEquivalentAmount, formatRate } from 'src/@core/utils/exchangeRates'
+import {
+  ATTACHMENT_RULES,
+  fileToBase64,
+  getFileExtension,
+  getUploadFileName,
+  validateAttachment
+} from 'src/@core/utils/paymentAttachments'
+import useOfttSinglePayment from 'src/@core/hooks/apps/useOfttSinglePayment'
 
 interface SinglePaymentForm {
   transferFrom: string
@@ -31,6 +44,8 @@ interface SinglePaymentForm {
   country: string
   purpose: string
   relationship: string
+  remarks: string
+  paymentMode: string
   // Address fields
   department: string
   subDepartment: string
@@ -47,6 +62,11 @@ interface SinglePaymentForm {
   countrySubdivision: string
 }
 
+const DEFAULT_PAYMENT_MODE = 'Instruction'
+const REMARKS_MAX_LENGTH = 140
+// Base currency USD hai. Account ki currency record me na ho (dev environment) to ye maani jati hai
+const DEFAULT_ACCOUNT_CURRENCY = 'USD'
+
 const emptyForm: SinglePaymentForm = {
   transferFrom: '',
   transferFromLabel: '',
@@ -60,6 +80,8 @@ const emptyForm: SinglePaymentForm = {
   country: '',
   purpose: '',
   relationship: '',
+  remarks: '',
+  paymentMode: DEFAULT_PAYMENT_MODE,
   department: '',
   subDepartment: '',
   streetName: '',
@@ -190,15 +212,19 @@ const relationshipOptions = [
 //   }
 // ]
 
-
-
 const currencyOptions = [
-  { value: 'pkr', label: 'PKR' },
   { value: 'usd', label: 'USD' },
-  { value: 'aed', label: 'AED' },
-  { value: 'sar', label: 'SAR' },
+  { value: 'eur', label: 'EUR' },
   { value: 'gbp', label: 'GBP' }
 ]
+
+// const currencyOptions = [
+//   { value: 'pkr', label: 'PKR' },
+//   { value: 'usd', label: 'USD' },
+//   { value: 'aed', label: 'AED' },
+//   { value: 'sar', label: 'SAR' },
+//   { value: 'gbp', label: 'GBP' }
+// ]
 
 const StyledFormCard = styled(Card)(({ theme }) => ({
   padding: theme.spacing(4.25),
@@ -290,6 +316,68 @@ const savedBeneficiaries = useMemo(
   const [submitting, setSubmitting] = useState(false)
   const [touched, setTouched] = useState<{ townName?: boolean; country?: boolean }>({})
 
+  // Payment ID aur upload ho chuki attachments store me rehti hain (review se wapas aane par bhi wohi milti hain)
+  const {
+    paymentId,
+    paymentIdStatus,
+    attachments,
+    generatePaymentId,
+    uploadAttachment,
+    deleteAttachment,
+    resetPayment
+  } = useOfttSinglePayment()
+
+  // Attachments (optional). Har file chunte hi upload hoti hai, sirf naam aur extension dikhte hain
+  const [attachmentError, setAttachmentError] = useState('')
+  const [attachmentProcessing, setAttachmentProcessing] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const initRef = useRef(false)
+
+  // Page khulte hi Payment ID banti hai. Review se "Edit Details" par wapas aayen (query me data ho) to form bhara jata hai
+  // aur wohi Payment ID / attachments rehti hain. Naye sire se khulne par pichla payment saaf ho kar nayi ID banti hai
+  useEffect(() => {
+    if (!router.isReady || initRef.current) return
+
+    initRef.current = true
+
+    const saved = typeof router.query.data === 'string' ? router.query.data : ''
+
+    if (saved) {
+      try {
+        const parsed = JSON.parse(decodeURIComponent(saved)) as Record<string, unknown>
+
+        setForm(prev => {
+          const next: Record<string, unknown> = { ...prev }
+
+          Object.keys(emptyForm).forEach(key => {
+            if (typeof parsed[key] === 'string') next[key] = parsed[key]
+          })
+
+          return next as unknown as SinglePaymentForm
+        })
+      } catch {
+        resetPayment()
+      }
+    } else {
+      resetPayment()
+    }
+
+    generatePaymentId().catch(() => undefined)
+  }, [router.isReady])
+
+  // Selected account se title (account number se hi uthta hai) aur uski currency
+  const fromAccount = transferFromAccounts.find(account => account.accountNumber === form.transferFrom)
+  const accountTitle = fromAccount?.accountTitle ?? ''
+  const accountCurrency = String(
+    (fromAccount as any)?.currency || (fromAccount as any)?.availableBalance?.currency || DEFAULT_ACCOUNT_CURRENCY
+  ).toUpperCase()
+
+  // Amount account ki currency me likha jata hai. Rate account currency se transaction currency ka hota hai
+  // (1 USD = 0.92 EUR), aur Equivalent Amount = amount * rate transaction currency me
+  const transactionCurrency = form.currency.toUpperCase()
+  const exchangeRate = getExchangeRate(accountCurrency, transactionCurrency)
+  const equivalentAmount = getEquivalentAmount(Number(form.amount), exchangeRate)
+
   const handleFieldChange =
     (field: keyof SinglePaymentForm) => (event: React.ChangeEvent<HTMLInputElement>) => {
       setForm(prev => ({ ...prev, [field]: event.target.value }))
@@ -344,7 +432,7 @@ const savedBeneficiaries = useMemo(
   }
 
   const handleCancel = () => {
-    router.push('/corporate-dashboard')
+        router.push('/corporate-dashboard')
   }
 
   const isFormValid = () => {
@@ -362,9 +450,10 @@ const savedBeneficiaries = useMemo(
 
     return (
       form.transferFrom.trim() !== '' &&
-      form.amount.trim() !== '' &&
-      Number(form.amount) > 0 &&
-      beneficiaryOk
+  Number(form.amount) > 0 &&
+  exchangeRate !== null &&
+  !attachmentProcessing &&
+  Boolean(paymentId)
     )
   }
 
@@ -379,7 +468,19 @@ const savedBeneficiaries = useMemo(
     try {
       await router.push({
         pathname: '/Corporate-InnerPages/International-Payments/single-payment/review-single-payment',
-        query: { data: encodeURIComponent(JSON.stringify(form)) }
+        query: {
+          data: encodeURIComponent(
+            JSON.stringify({
+              ...form,
+              attachments: attachments.map(item => item.fileName),
+              remarks: form.remarks.trim(),
+              transferFromTitle: accountTitle,
+              accountCurrency,
+              exchangeRate,
+              equivalentAmount
+            })
+          )
+        }
       })
     } finally {
       setSubmitting(false)
@@ -390,6 +491,76 @@ const savedBeneficiaries = useMemo(
 
   // const selectedTransferFromAccount = transferFromAccounts.find(option => option.value === form.transferFrom)
   const selectedTransferFromAccount = transferFromAccounts.find(account => account.accountNumber === form.transferFrom)
+  // Amount negative nahi ho sakta: '-', '+', 'e' type hi nahi hote aur paste se bhi minus nahi ata
+  const handleAmountChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.target.value
+
+    if (value.includes('-')) return
+    setForm(prev => ({ ...prev, amount: value }))
+  }
+
+  const handleAmountKeyDown = (event: React.KeyboardEvent) => {
+    if (['-', '+', 'e', 'E'].includes(event.key)) event.preventDefault()
+  }
+
+  const handleAmountPaste = (event: React.ClipboardEvent) => {
+    if (!/^\d*\.?\d*$/.test(event.clipboardData.getData('text').trim())) event.preventDefault()
+  }
+
+  const handleAttachmentSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target
+    const file = input.files?.[0]
+
+    input.value = '' // taake wohi file hata kar dobara chun sakein
+    if (!file || attachmentProcessing || !paymentId) return
+
+    const validationError = validateAttachment(
+      file,
+      attachments.map(item => ({ name: item.fileName }))
+    )
+
+    if (validationError) {
+      setAttachmentError(validationError)
+
+      return
+    }
+
+    setAttachmentError('')
+    setAttachmentProcessing(true)
+
+    try {
+      const document = await fileToBase64(file)
+
+      // Account LOV se chuna ho to wohi account number jata hai, warna null
+      await uploadAttachment({
+        paymentId,
+        accountNumber: form.transferFrom || null,
+        fileName: getUploadFileName(file.name),
+        document
+      })
+    } catch (error) {
+      // Server ke error ka toast slice dikha deta hai. Yahan sirf file ki apni kharabi (maslan kharab image) dikhate hain
+      if (error instanceof Error) setAttachmentError(error.message)
+    } finally {
+      setAttachmentProcessing(false)
+    }
+  }
+
+  const handleAttachmentRemove = async (attachmentId: number) => {
+    if (attachmentProcessing) return
+
+    setAttachmentError('')
+    setAttachmentProcessing(true)
+
+    try {
+      await deleteAttachment(attachmentId)
+    } catch {
+      // Error ka toast slice me dikhta hai, file list me hi rehti hai
+    } finally {
+      setAttachmentProcessing(false)
+    }
+  }
+
   const handleAmountBlur = () => {
     const raw = form.amount
     if (raw === '' || raw === null || isNaN(Number(raw))) return
@@ -413,6 +584,21 @@ const savedBeneficiaries = useMemo(
           </Typography>
         </Box>
       </Grid>
+
+      {paymentIdStatus === 'error' && (
+        <Grid item xs={12}>
+          <Alert
+            severity='error'
+            action={
+              <Button color='inherit' size='small' onClick={() => generatePaymentId().catch(() => undefined)}>
+                Retry
+              </Button>
+            }
+          >
+            Unable to start the payment. Please retry.
+          </Alert>
+        </Grid>
+      )}
 
       <Grid item xs={12}>
         <StyledFormCard
@@ -467,19 +653,70 @@ const savedBeneficiaries = useMemo(
                 label='Transaction Amount'
                 placeholder='0.00'
                 value={form.amount}
-                onChange={handleFieldChange('amount')}
+                onChange={handleAmountChange}
+                onKeyDown={handleAmountKeyDown}
+                onPaste={handleAmountPaste}
                 onBlur={handleAmountBlur}
+                inputProps={{ min: 0, step: 'any' }}
+                error={form.amount !== '' && Number(form.amount) <= 0}
+                helperText={form.amount !== '' && Number(form.amount) <= 0 ? 'Amount must be greater than 0' : ' '}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position='start'>
                       <Typography sx={{ fontWeight: 700, color: 'primary.main' }}>
-                        {selectedCurrency}
+                        {accountCurrency}
                       </Typography>
                     </InputAdornment>
                   )
                 }}
                 sx={{
                   '& .MuiInputBase-input': { fontSize: '1.5rem', fontWeight: 700 }
+                }}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                size='small'
+                label='Exchange Rate'
+                value={formatRate(exchangeRate)}
+                disabled
+                InputLabelProps={{ shrink: true }}
+                helperText={
+                  exchangeRate !== null
+                    ? `1 ${accountCurrency} = ${formatRate(exchangeRate)} ${transactionCurrency}`
+                    : 'Rate not available for this currency'
+                }
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position='start'>
+                      <SwapHorizIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                    </InputAdornment>
+                  )
+                }}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                size='small'
+                label='Equivalent Amount'
+                value={
+                  equivalentAmount !== null
+                    ? equivalentAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                    : '—'
+                }
+                disabled
+                InputLabelProps={{ shrink: true }}
+                helperText={`Amount in ${transactionCurrency} (transaction currency)`}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position='start'>
+                      <Typography sx={{ fontWeight: 700, color: 'text.secondary' }}>{transactionCurrency}</Typography>
+                    </InputAdornment>
+                  )
                 }}
               />
             </Grid>
@@ -552,141 +789,14 @@ const savedBeneficiaries = useMemo(
                 </Typography>
               </Box>
             </Grid>
-          </Grid>
-        </StyledFormCard>
-      </Grid>
 
-      {/* Transfer To */}
-      <Grid item xs={12}>
-        <StyledFormCard>
-          <StyledSectionTitle>
-            <CreditCardIcon sx={{ fontSize: 18 }} />
-            Transfer To
-          </StyledSectionTitle>
-
-          <Tabs
-            value={form.beneficiaryMode}
-            onChange={handleBeneficiaryModeChange}
-            sx={{ mb: 3, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontWeight: 600 } }}
-          >
-            <Tab value='existing' label='Existing Beneficiary' />
-            <Tab value='new' label='New Beneficiary' />
-            {/* <Tab
-              value="add"
-              label="Add Beneficiary"
-              onClick={() => router.push('/Corporate-InnerPages/beneficiary-management/add-beneficiary')}
-            /> */}
-          </Tabs>
-
-          <Grid container spacing={3}>
-            {form.beneficiaryMode === 'existing' && (
-              <Grid item xs={12}>
-                <TextField
-  select
-  fullWidth
-  size='small'
-  label='Select Beneficiary'
-  value={form.selectedBeneficiaryId}
-  onChange={handleSavedBeneficiaryChange}
-  disabled={isListLoading}
-  helperText={
-    isListLoading ? 'Loading beneficiaries...' : savedBeneficiaries.length === 0 ? 'No beneficiaries found' : ' '
-  }
-  InputLabelProps={{ shrink: true }}
-  InputProps={{
-    startAdornment: (
-      <InputAdornment position='start'>
-        <PersonOutlineIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-      </InputAdornment>
-    )
-  }}
->
-  {savedBeneficiaries.map(option => (
-    <MenuItem key={option.value} value={option.value}>
-      {option.name} — {option.accountNumber}
-    </MenuItem>
-  ))}
-</TextField>
-              </Grid>
-            )}
-
-            <Grid item xs={12} sm={6}>
-              {form.beneficiaryMode === 'existing' ? (
-                <TextField
-                  fullWidth
-                  size='small'
-                  label='Bank'
-                  value={bankOptions.find(option => option.value === form.beneficiaryBank)?.label ?? form.beneficiaryBank}
-                  disabled
-                  InputLabelProps={{ shrink: true }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position='start'>
-                        <AccountBalanceIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                      </InputAdornment>
-                    )
-                  }}
-                />
-              ) : (
-                <TextField
-                  fullWidth
-                  size='small'
-                  label='Bank'
-                  placeholder='e.g. Habib Bank Limited'
-                  value={form.beneficiaryBank}
-                  onChange={handleFieldChange('beneficiaryBank')}
-                  InputLabelProps={{ shrink: true }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position='start'>
-                        <AccountBalanceIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                      </InputAdornment>
-                    )
-                  }}
-                />
-              )}
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
+            <Grid item xs={12} sm={8}>
               <TextField
                 fullWidth
                 size='small'
-                label='Account Number / IBAN'
-                placeholder='e.g. PK00XXXX0000000000000000'
-                value={form.beneficiaryAccountNumber}
-                onChange={handleFieldChange('beneficiaryAccountNumber')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: true }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position='start'>
-                      <CreditCardIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                    </InputAdornment>
-                  )
-                }}
-              />
-            </Grid>
-          </Grid>
-        </StyledFormCard>
-      </Grid>
-
-      {/* Beneficiary Details */}
-      <Grid item xs={12}>
-        <StyledFormCard>
-          <StyledSectionTitle>
-            <PersonOutlineIcon sx={{ fontSize: 18 }} />
-            Beneficiary Details
-          </StyledSectionTitle>
-
-          <Grid container spacing={3}>
-            <Grid item xs={12} sm={6} md={6}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Beneficiary Name'
-                value={form.beneficiaryName}
-                onChange={handleFieldChange('beneficiaryName')}
-                disabled={form.beneficiaryMode === 'existing'}
+                label='Account Title'
+                value={accountTitle}
+                disabled
                 InputLabelProps={{ shrink: true }}
                 InputProps={{
                   startAdornment: (
@@ -697,280 +807,119 @@ const savedBeneficiaries = useMemo(
                 }}
               />
             </Grid>
+          </Grid>
+        </StyledFormCard>
+      </Grid>
 
-            <Grid item xs={12} sm={6} md={6}>
+      {/* Payment Details */}
+      <Grid item xs={12}>
+        <StyledFormCard>
+          <StyledSectionTitle>
+            <NotesIcon sx={{ fontSize: 18 }} />
+            Payment Details
+          </StyledSectionTitle>
+
+          <Grid container spacing={3}>
+            <Grid item xs={12} sm={4}>
               <TextField
-                select
                 fullWidth
                 size='small'
-                label='Purpose'
-                value={form.purpose}
-                onChange={handleFieldChange('purpose')}
+                label='Mode of Payment'
+                value={form.paymentMode}
+                disabled
                 InputLabelProps={{ shrink: true }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position='start'>
-                      <CategoryIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                      <PaymentsIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
                     </InputAdornment>
                   )
                 }}
-              >
-                {purposeOptions.map(option => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </TextField>
+              />
             </Grid>
 
-            <Grid item xs={12}>
-              <Divider sx={{ my: 0.5 }} />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={6}>
+            <Grid item xs={12} sm={8}>
               <TextField
-                select
                 fullWidth
                 size='small'
-                label='Relationship with Beneficiary'
-                value={form.relationship}
-                onChange={handleFieldChange('relationship')}
+                label='Remarks'
+                placeholder='Enter remarks (optional)'
+                value={form.remarks}
+                onChange={handleFieldChange('remarks')}
                 InputLabelProps={{ shrink: true }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position='start'>
-                      <GroupsIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                    </InputAdornment>
-                  )
-                }}
-              >
-                {relationshipOptions.map(option => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </TextField>
+                inputProps={{ maxLength: REMARKS_MAX_LENGTH }}
+                helperText={`${form.remarks.length}/${REMARKS_MAX_LENGTH}`}
+              />
             </Grid>
           </Grid>
         </StyledFormCard>
       </Grid>
 
-      {/* Address Details */}
+      {/* Attachments (optional) */}
       <Grid item xs={12}>
         <StyledFormCard>
           <StyledSectionTitle>
-            <PublicIcon sx={{ fontSize: 18 }} />
-            Beneficiary Address
+            <AttachFileIcon sx={{ fontSize: 18 }} />
+            Attachments
           </StyledSectionTitle>
 
-          <Grid container spacing={3}>
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Department'
-                value={form.department}
-                onChange={handleFieldChange('department')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.department) }}
-                inputProps={{ maxLength: 70 }}
-              />
-            </Grid>
+          <input
+            ref={fileInputRef}
+            type='file'
+            hidden
+            accept='.png,.jpg,.jpeg,image/png,image/jpeg'
+            onChange={handleAttachmentSelect}
+          />
 
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Sub-Department'
-                value={form.subDepartment}
-                onChange={handleFieldChange('subDepartment')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.subDepartment) }}
-                inputProps={{ maxLength: 70 }}
-              />
-            </Grid>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+            <LoadingButton
+              variant='outlined'
+              startIcon={<AttachFileIcon fontSize='small' />}
+              loading={attachmentProcessing}
+              loadingPosition='start'
+              disabled={attachments.length >= ATTACHMENT_RULES.maxFiles || !paymentId}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Attach File
+            </LoadingButton>
+            <Typography variant='caption' color='text.secondary'>
+              PNG, JPG or JPEG, up to {ATTACHMENT_RULES.maxBytes / (1024 * 1024)} MB each · {attachments.length}/
+              {ATTACHMENT_RULES.maxFiles} files
+            </Typography>
+          </Box>
 
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Street Name'
-                value={form.streetName}
-                onChange={handleFieldChange('streetName')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.streetName) }}
-                inputProps={{ maxLength: 70 }}
-              />
-            </Grid>
+          {attachmentError && (
+            <Alert severity='error' sx={{ mt: 2 }} onClose={() => setAttachmentError('')}>
+              {attachmentError}
+            </Alert>
+          )}
 
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Building Number'
-                value={form.buildingNumber}
-                onChange={handleFieldChange('buildingNumber')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.buildingNumber) }}
-                inputProps={{ maxLength: 16 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Building Name'
-                value={form.buildingName}
-                onChange={handleFieldChange('buildingName')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.buildingName) }}
-                inputProps={{ maxLength: 35 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Floor'
-                value={form.floor}
-                onChange={handleFieldChange('floor')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.floor) }}
-                inputProps={{ maxLength: 70 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Post Box'
-                value={form.postBox}
-                onChange={handleFieldChange('postBox')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.postBox) }}
-                inputProps={{ maxLength: 16 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Room'
-                value={form.room}
-                onChange={handleFieldChange('room')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.room) }}
-                inputProps={{ maxLength: 70 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Post Code'
-                value={form.postCode}
-                onChange={handleFieldChange('postCode')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.postCode) }}
-                inputProps={{ maxLength: 16 }}
-              />
-            </Grid>
-
-            <Grid item xs={12}>
-              <Divider sx={{ my: 0.5 }} />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                required
-                fullWidth
-                size='small'
-                label='Town Name'
-                value={form.townName}
-                onChange={handleFieldChange('townName')}
-                onBlur={handleFieldBlur('townName')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.townName) }}
-                inputProps={{ maxLength: 35 }}
-                error={touched.townName && form.beneficiaryMode === 'new' && form.townName.trim() === ''}
-                helperText={touched.townName && form.beneficiaryMode === 'new' && form.townName.trim() === '' ? 'Town Name is required' : ' '}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Town Location Name'
-                value={form.townLocationName}
-                onChange={handleFieldChange('townLocationName')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.townLocationName) }}
-                inputProps={{ maxLength: 35 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={4}>
-              <TextField
-                fullWidth
-                size='small'
-                label='District Name'
-                value={form.districtName}
-                onChange={handleFieldChange('districtName')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.districtName) }}
-                inputProps={{ maxLength: 35 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={6}>
-              <TextField
-                fullWidth
-                size='small'
-                label='Country Subdivision'
-                value={form.countrySubdivision}
-                onChange={handleFieldChange('countrySubdivision')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: Boolean(form.countrySubdivision) }}
-                inputProps={{ maxLength: 35 }}
-              />
-            </Grid>
-
-            <Grid item xs={12} sm={6} md={6}>
-              <TextField
-                select
-                required
-                fullWidth
-                size='small'
-                label='Country'
-                value={form.country}
-                onChange={handleFieldChange('country')}
-                onBlur={handleFieldBlur('country')}
-                disabled={form.beneficiaryMode === 'existing'}
-                InputLabelProps={{ shrink: true }}
-                error={touched.country && form.beneficiaryMode === 'new' && form.country.trim() === ''}
-                helperText={touched.country && form.beneficiaryMode === 'new' && form.country.trim() === '' ? 'Country is required' : ' '}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position='start'>
-                      <PublicIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                    </InputAdornment>
-                  )
-                }}
-              >
-                {countryOptions.map(option => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-          </Grid>
+          {attachments.length > 0 && (
+            <Box sx={{ mt: 2 }}>
+              {attachments.map((item, index) => (
+                <React.Fragment key={item.attachmentId}>
+                  {index > 0 && <Divider />}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1 }}>
+                    <Typography variant='body2' color='text.secondary' sx={{ width: 24, flexShrink: 0 }}>
+                      {index + 1}.
+                    </Typography>
+                    <Typography variant='body2' sx={{ flex: 1, minWidth: 0, fontWeight: 600, wordBreak: 'break-all' }}>
+                      {item.fileName}
+                    </Typography>
+                    <Chip size='small' variant='outlined' label={getFileExtension(item.fileName).toUpperCase()} />
+                    <IconButton
+                      size='small'
+                      aria-label={`Remove ${item.fileName}`}
+                      disabled={attachmentProcessing}
+                      onClick={() => handleAttachmentRemove(item.attachmentId)}
+                    >
+                      <DeleteOutlineIcon fontSize='small' />
+                    </IconButton>
+                  </Box>
+                </React.Fragment>
+              ))}
+            </Box>
+          )}
         </StyledFormCard>
       </Grid>
 

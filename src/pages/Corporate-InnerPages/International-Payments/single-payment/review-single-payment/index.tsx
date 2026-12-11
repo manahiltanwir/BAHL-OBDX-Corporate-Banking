@@ -5,65 +5,34 @@ import { Alert, Box, Button, Card, Divider, Grid, Typography } from '@mui/materi
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
-import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
-import PublicIcon from '@mui/icons-material/Public'
+import NotesIcon from '@mui/icons-material/Notes'
+import AttachFileIcon from '@mui/icons-material/AttachFile'
 import LoadingButton from '@mui/lab/LoadingButton'
-import useOfttPayment from 'src/@core/hooks/apps/useOfttPayment'
-import { countryOptions, purposeOptions, relationshipOptions } from 'src/@core/utils/ofttPayment'
+import { formatRate } from 'src/@core/utils/exchangeRates'
+import { getFileExtension } from 'src/@core/utils/paymentAttachments'
+import useOfttSinglePayment from 'src/@core/hooks/apps/useOfttSinglePayment'
 
+// Single payment page se query me aane wala data
 interface SinglePaymentForm {
-  transferFrom: string
+  transferFrom: string // account number
+  transferFromTitle?: string
   transferFromLabel?: string
-  beneficiaryMode: 'existing' | 'new'
-  selectedBeneficiaryId: string
-  beneficiaryBank: string
-  beneficiaryAccountNumber: string
-  amount: string
   currency: string
-  beneficiaryName: string
-  country: string
-  purpose: string
-  relationship: string
-  // Address fields
-  department: string
-  subDepartment: string
-  streetName: string
-  buildingNumber: string
-  buildingName: string
-  floor: string
-  postBox: string
-  room: string
-  postCode: string
-  townName: string
-  townLocationName: string
-  districtName: string
-  countrySubdivision: string
+  amount: string
+  accountCurrency?: string
+  exchangeRate?: number | null
+  equivalentAmount?: number | null
+  paymentMode?: string
+  remarks?: string
+  attachments?: string[] // upload ho chuki files ke naam
 }
 
-const bankLabels: Record<string, string> = {
-  hbl: 'HBL - Habib Bank Limited',
-  ubl: 'UBL - United Bank Limited',
-  mcb: 'MCB Bank',
-  abl: 'Allied Bank Limited',
-  meezan: 'Meezan Bank',
-  bafl: 'Bank Alfalah',
-  other: 'Other Bank'
-}
+const formatNumber = (value: number | string | null | undefined, digits = 2) => {
+  const number = Number(value)
 
-const countryLabels: Record<string, string> = Object.fromEntries(countryOptions.map(option => [option.value, option.label]))
+  if (value === null || value === undefined || value === '' || !Number.isFinite(number)) return '—'
 
-const purposeLabels: Record<string, string> = Object.fromEntries(purposeOptions.map(option => [option.value, option.label]))
-
-const relationshipLabels: Record<string, string> = Object.fromEntries(
-  relationshipOptions.map(option => [option.value, option.label])
-)
-
-const currencyLabels: Record<string, string> = {
-  pkr: 'PKR',
-  usd: 'USD',
-  aed: 'AED',
-  sar: 'SAR',
-  gbp: 'GBP'
+  return number.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 const StyledSummaryCard = styled(Card)(({ theme }) => ({
@@ -86,10 +55,10 @@ const StyledSectionTitle = styled(Typography)(({ theme }) => ({
 
 const SummaryRow = ({ label, value }: { label: string; value: string }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1.25, gap: 2 }}>
-    <Typography variant='body2' color='text.secondary'>
+    <Typography variant='body2' color='text.secondary' sx={{ flexShrink: 0 }}>
       {label}
     </Typography>
-    <Typography variant='body2' sx={{ fontWeight: 600, textAlign: 'right' }}>
+    <Typography variant='body2' sx={{ fontWeight: 600, textAlign: 'right', wordBreak: 'break-word' }}>
       {value || '—'}
     </Typography>
   </Box>
@@ -98,12 +67,14 @@ const SummaryRow = ({ label, value }: { label: string; value: string }) => (
 const Page = () => {
   const router = useRouter()
   const theme = useTheme()
-  const { createPayment, createBeneficiaryPayment } = useOfttPayment()
   const submittingRef = useRef(false)
 
   const [form, setForm] = useState<SinglePaymentForm | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  // Payment ID single payment page par page khulte hi bani thi, store se aati hai
+  const { paymentId, createPayment, resetPayment } = useOfttSinglePayment()
 
   useEffect(() => {
     if (!router.isReady) return
@@ -128,35 +99,50 @@ const Page = () => {
       router.push({
         pathname: '/Corporate-InnerPages/International-Payments/single-payment',
         query: { data: encodeURIComponent(JSON.stringify(form)) }
-
       })
     } else {
       router.push('/Corporate-InnerPages/International-Payments/single-payment')
     }
   }
 
+  // Query kharab/purani ho (maslan URL haath se badli gayi) to confirm nahi hone dena
+  const isConfirmable =
+    Boolean(form?.transferFrom) &&
+    Number(form?.amount) > 0 &&
+    form?.exchangeRate !== null &&
+    form?.exchangeRate !== undefined &&
+    form?.equivalentAmount !== null &&
+    form?.equivalentAmount !== undefined &&
+    // Page refresh ho jaye to store se Payment ID chali jati hai; aise me confirm nahi hone dena
+    Boolean(paymentId)
+
   const handleConfirm = async () => {
-    if (!form || submittingRef.current) return
+    if (!form || !isConfirmable || submittingRef.current) return
 
     submittingRef.current = true
     setSubmitting(true)
 
     try {
-      const result =
-        form.beneficiaryMode === 'new' ? await createPayment(form) : await createBeneficiaryPayment(form)
-
-      const payment = {
-  referenceNo: result.referenceNo,
-  paymentId: 'paymentId' in result ? result.paymentId : undefined,
-  paymentStatus: result.status
-}
+      const result = await createPayment({
+        paymentId,
+        fromAccountNumber: form.transferFrom,
+        fromAccountTitle: form.transferFromTitle || '',
+        fromAccountCurrencyCode: (form.accountCurrency || '').toUpperCase(),
+        txnAmount: Number(form.amount),
+        remarks: (form.remarks || '').trim(),
+        txnCurrencyCode: (form.currency || '').toUpperCase(),
+        convertedAmount: Number(form.equivalentAmount),
+        exchangeRate: Number(form.exchangeRate)
+      })
 
       await router.push({
         pathname: '/Corporate-InnerPages/International-Payments/single-payment/review-single-payment/single-payment-success',
-        query: { data: encodeURIComponent(JSON.stringify({ ...form, ...payment })) }
+        query: { data: encodeURIComponent(JSON.stringify({ ...form, paymentId: result.paymentId || paymentId })) }
       })
+
+      resetPayment()
     } catch {
-      // Error ka toast slice/hook mein dikh chuka hai, user isi page par rahega
+      // Error ka toast API ke slice/hook me dikhe ga, user isi page par rahega
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -182,22 +168,10 @@ const Page = () => {
     return null
   }
 
-  // Address is only meaningful to show if at least one address field was captured
-  const hasAddressDetails = Boolean(
-    form.department ||
-      form.subDepartment ||
-      form.streetName ||
-      form.buildingNumber ||
-      form.buildingName ||
-      form.floor ||
-      form.postBox ||
-      form.room ||
-      form.postCode ||
-      form.townName ||
-      form.townLocationName ||
-      form.districtName ||
-      form.countrySubdivision
-  )
+  const transactionCurrency = (form.currency || '').toUpperCase()
+  const accountCurrency = (form.accountCurrency || '').toUpperCase()
+  const hasRate = form.exchangeRate !== null && form.exchangeRate !== undefined
+  const remarks = (form.remarks || '').trim()
 
   return (
     <Grid container spacing={6}>
@@ -216,6 +190,14 @@ const Page = () => {
         </Box>
       </Grid>
 
+      {!isConfirmable && (
+        <Grid item xs={12}>
+          <Alert severity='warning'>
+            Some transfer details are missing or the session has expired. Please go back and fill them in again.
+          </Alert>
+        </Grid>
+      )}
+
       {/* Amount Summary */}
       <Grid item xs={12}>
         <StyledSummaryCard
@@ -229,11 +211,16 @@ const Page = () => {
             You are sending
           </Typography>
           <Typography variant='h3' sx={{ fontWeight: 800, color: 'primary.main', my: 0.5 }}>
-            {currencyLabels[form.currency] ?? form.currency} {form.amount}
+            {accountCurrency} {formatNumber(form.amount)}
           </Typography>
-          <Typography variant='body2' color='text.secondary'>
-            to <strong>{form.beneficiaryName}</strong>
-          </Typography>
+          {hasRate && (
+            <Typography variant='body2' color='text.secondary'>
+              Equivalent to{' '}
+              <strong>
+                {transactionCurrency} {formatNumber(form.equivalentAmount)}
+              </strong>
+            </Typography>
+          )}
         </StyledSummaryCard>
       </Grid>
 
@@ -245,76 +232,60 @@ const Page = () => {
             Transfer From
           </StyledSectionTitle>
 
-          <SummaryRow label='Account' value={form.transferFromLabel || form.transferFrom} />
+          <SummaryRow label='Account Number' value={form.transferFrom} />
+          <Divider />
+          <SummaryRow label='Account Title' value={form.transferFromTitle || ''} />
         </StyledSummaryCard>
       </Grid>
 
-      {/* Transfer To */}
+      {/* Payment Details */}
       <Grid item xs={12}>
         <StyledSummaryCard>
           <StyledSectionTitle>
-            <AccountBalanceIcon sx={{ fontSize: 18 }} />
-            Transfer To
+            <NotesIcon sx={{ fontSize: 18 }} />
+            Payment Details
           </StyledSectionTitle>
 
-          <SummaryRow label='Bank' value={bankLabels[form.beneficiaryBank] ?? form.beneficiaryBank} />
+          <SummaryRow label='Transaction Currency' value={transactionCurrency} />
           <Divider />
-          <SummaryRow label='Account Number / IBAN' value={form.beneficiaryAccountNumber} />
+          <SummaryRow label='Amount' value={`${accountCurrency} ${formatNumber(form.amount)}`} />
+          <Divider />
+          <SummaryRow
+            label='Exchange Rate'
+            value={hasRate ? `1 ${accountCurrency} = ${formatRate(form.exchangeRate)} ${transactionCurrency}` : ''}
+          />
+          <Divider />
+          <SummaryRow
+            label='Equivalent Amount'
+            value={hasRate ? `${transactionCurrency} ${formatNumber(form.equivalentAmount)}` : ''}
+          />
+          <Divider />
+          <SummaryRow label='Mode of Payment' value={form.paymentMode || ''} />
+          {/* Remarks sirf tab dikhte hain jab user ne likhe hon */}
+          {remarks && (
+            <>
+              <Divider />
+              <SummaryRow label='Remarks' value={remarks} />
+            </>
+          )}
         </StyledSummaryCard>
       </Grid>
 
-      {/* Beneficiary Details */}
-      <Grid item xs={12}>
-        <StyledSummaryCard>
-          <StyledSectionTitle>
-            <PersonOutlineIcon sx={{ fontSize: 18 }} />
-            Beneficiary Details
-          </StyledSectionTitle>
-
-          <SummaryRow label='Beneficiary Name' value={form.beneficiaryName} />
-          <Divider />
-          <SummaryRow label='Country' value={countryLabels[form.country] ?? form.country} />
-          <Divider />
-          <SummaryRow label='Purpose' value={purposeLabels[form.purpose] ?? form.purpose} />
-          <Divider />
-          <SummaryRow label='Relationship with Beneficiary' value={relationshipLabels[form.relationship] ?? form.relationship} />
-        </StyledSummaryCard>
-      </Grid>
-
-      {/* Beneficiary Address — required for international/SWIFT payments */}
-      {hasAddressDetails && (
+      {/* Attachments */}
+      {(form.attachments?.length ?? 0) > 0 && (
         <Grid item xs={12}>
           <StyledSummaryCard>
             <StyledSectionTitle>
-              <PublicIcon sx={{ fontSize: 18 }} />
-              Beneficiary Address
+              <AttachFileIcon sx={{ fontSize: 18 }} />
+              Attachments
             </StyledSectionTitle>
 
-            <SummaryRow label='Department' value={form.department} />
-            <Divider />
-            <SummaryRow label='Sub-Department' value={form.subDepartment} />
-            <Divider />
-            <SummaryRow label='Street Name' value={form.streetName} />
-            <Divider />
-            <SummaryRow label='Building Number' value={form.buildingNumber} />
-            <Divider />
-            <SummaryRow label='Building Name' value={form.buildingName} />
-            <Divider />
-            <SummaryRow label='Floor' value={form.floor} />
-            <Divider />
-            <SummaryRow label='Post Box' value={form.postBox} />
-            <Divider />
-            <SummaryRow label='Room' value={form.room} />
-            <Divider />
-            <SummaryRow label='Post Code' value={form.postCode} />
-            <Divider />
-            <SummaryRow label='Town Name' value={form.townName} />
-            <Divider />
-            <SummaryRow label='Town Location Name' value={form.townLocationName} />
-            <Divider />
-            <SummaryRow label='District Name' value={form.districtName} />
-            <Divider />
-            <SummaryRow label='Country Subdivision' value={form.countrySubdivision} />
+            {form.attachments?.map((name, index) => (
+              <React.Fragment key={name}>
+                {index > 0 && <Divider />}
+                <SummaryRow label={`${index + 1}. ${getFileExtension(name).toUpperCase()}`} value={name} />
+              </React.Fragment>
+            ))}
           </StyledSummaryCard>
         </Grid>
       )}
@@ -335,6 +306,7 @@ const Page = () => {
             variant='contained'
             loadingPosition='end'
             loading={submitting}
+            disabled={!isConfirmable}
             startIcon={<CheckCircleOutlineIcon fontSize='small' />}
             onClick={handleConfirm}
           >
