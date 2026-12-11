@@ -42,7 +42,7 @@ import FormatListGroup from 'mdi-material-ui/FormatListGroup'
 import { VerticalNavItemsType } from 'src/@core/layouts/types'
 import { useContext } from 'react'
 import { AbilityContext } from 'src/layouts/components/acl/Can'
-import { ClipboardCheckOutline } from 'mdi-material-ui'
+import { ClipboardCheckOutline, CellphoneLink } from 'mdi-material-ui'
 import Magnify from 'mdi-material-ui/Magnify'
 import AccountPlusOutline from 'mdi-material-ui/AccountPlusOutline'
 import BellOutline from 'mdi-material-ui/BellOutline'
@@ -497,6 +497,13 @@ const navigation = (): VerticalNavItemsType => {
               action: 'itsHaveAccess',
               subject: 'admin-maintenance-audit-logging-page'
             },
+            {
+              title: 'Device Management',
+              icon: CellphoneLink,
+              path: '/admin-maintenance/device-management',
+              action: 'itsHaveAccess',
+              subject: 'admin-maintenance-device-management-page'
+            },
           ]
         }]
       : []),
@@ -557,6 +564,13 @@ const navigation = (): VerticalNavItemsType => {
             title: 'Change Username',
             icon: AccountEditOutline,
             path: '/settings/change-username',
+            action: 'itsHaveAccess',
+            subject: 'settings-change-username-page'
+          },
+          {
+            title: 'Device Binding',
+            icon: CellphoneLink,
+            path: '/settings/device-binding',
             action: 'itsHaveAccess',
             subject: 'settings-change-username-page'
           }

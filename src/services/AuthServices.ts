@@ -4,15 +4,24 @@ import requests from './httpService'
 import { ForgotPasswordParams, ForgotUsernameParams, ResetPasswordParams } from 'src/context/types'
 
 const AuthServices = {
-  login(body: any, activity?: string, userDetails?: any): Promise<AxiosResponse<any, any>> {
-    
+  login(body: any, activity?: string, userDetails?: any, deviceId?: string, browserName?: string): Promise<AxiosResponse<any, any>> {
+
     return requests.post(`/auth-server/auth/login`, body, activity == 'OTP' ? {
       headers: {
         'x-2fa-challenge-id': userDetails.challengeId,
         'x-2fa-verification-token': userDetails.verificationToken,
-        'x-2fa-otp': userDetails.otp
+        'x-2fa-otp': userDetails.otp,
+        'x-device-id': deviceId,
+        'x-manufacturer': browserName,
+        'x-device_type': 'WEB'
       }
-    } : {})
+    } : {
+      headers: {
+        'x-device-id': deviceId,
+        'x-manufacturer': browserName,
+        'x-device_type': 'WEB'
+      }
+    })
   },
   logout(refreshToken: string | null): Promise<AxiosResponse<any, any>> {
     return requests.post(`/auth-server/auth/logout?refreshToken=${refreshToken}`)

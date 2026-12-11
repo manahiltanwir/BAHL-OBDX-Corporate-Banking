@@ -23,6 +23,7 @@ import {
 
 // ** Third Party Imports
 import toast from 'react-hot-toast'
+import { getBrowserInfo } from 'src/@core/helper/browserInfo'
 
 const steps = [
   {
@@ -90,9 +91,29 @@ const AuthProvider = ({ children }: Props) => {
   const [isInitialized, setIsInitialized] = useState<boolean>(defaultProvider.isInitialized)
   const [activeStep, setActiveStep] = useState<number>(defaultProvider.activeStep) // signup step form
   const [isOTPRequired, setIsOTPRequired] = useState<boolean>(defaultProvider.isOTPRequired)
+  const [deviceId, setDeviceId] = useState('')
 
   // ** Hooks
   const router = useRouter()
+
+  useEffect(() => {
+    let existingUUID = localStorage.getItem('deviceId')
+
+    if (!existingUUID) {
+      if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
+        existingUUID = window.crypto.randomUUID()
+      } else {
+        existingUUID = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+          const r = (Math.random() * 16) | 0
+          const v = c === 'x' ? r : (r & 0x3) | 0x8
+          return v.toString(16)
+        })
+      }
+      localStorage.setItem('deviceId', existingUUID)
+    }
+
+    setDeviceId(existingUUID)
+  }, [])
 
   useEffect(() => {
     const initAuth = async (): Promise<void> => {
@@ -206,7 +227,8 @@ const AuthProvider = ({ children }: Props) => {
   const handleLogin = (params: LoginParams, errorCallback?: ErrCallbackType, activity?: string, userDetails?: any) => {
     setStatus('pending')
 
-    AuthServices.login(params, activity, userDetails)
+    const browser = getBrowserInfo()
+    AuthServices.login(params, activity, userDetails, deviceId, browser.name)
       .then(async ({ data: response }) => {
 
         const forcePasswordChange = response?.error_code === 'CHANGE_PASSWORD_REQUIRED' || response?.userDTO?.forcePasswordChange === 'Y' || !response?.userDTO?.userProfile?.enterpriseRole
@@ -250,7 +272,7 @@ const AuthProvider = ({ children }: Props) => {
           if (errorCallback) errorCallback(error || 'OTP Operation Failed.')
         }
         else {
-          
+
           if (errorCallback) errorCallback(error.response?.data || 'OTP Operation Failed.')
         }
       })

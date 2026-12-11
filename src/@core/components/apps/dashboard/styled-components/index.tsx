@@ -285,6 +285,13 @@ export const AdminUserWidget = ({ cardMd }: WidgetProps) => {
       description: 'Search, filter, and inspect system audit logs, user activities, and API request/response payloads.',
       page: '/admin-maintenance/audit-logging',
       component: 'admin-maintenance-audit-logging-page'
+    },
+    {
+      icon: '💻',
+      title: 'Device Management',
+      description: 'Search user devices by username, party ID, and date range, inspect device details, and deregister active devices.',
+      page: '/admin-maintenance/device-management',
+      component: 'admin-maintenance-device-management-page'
     }
   ]
 

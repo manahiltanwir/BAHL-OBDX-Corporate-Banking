@@ -31,6 +31,7 @@ import { pokemonApi } from 'src/store/apps/category/rtk'
 import recentTransactions from 'src/store/apps/recent-transactions'
 import accountDetailsReducer from 'src/store/apps/account-details'
 import auditLogging from 'src/store/apps/audit-logging'
+import deviceBinding from 'src/store/apps/device-binding'
 
 export const store = configureStore({
   reducer: {
@@ -63,6 +64,7 @@ export const store = configureStore({
     recentTransactions,
     accountDetails: accountDetailsReducer,
     auditLogging,
+    deviceBinding,
     // Add the generated reducer as a specific top-level slice
     [pokemonApi.reducerPath]: pokemonApi.reducer,
   },

@@ -1,115 +1,3 @@
-// import React, { createContext, useContext, useState } from 'react'
-// import Dialog from '@mui/material/Dialog'
-// import DialogContent from '@mui/material/DialogContent'
-// import DialogTitle from '@mui/material/DialogTitle'
-// import TextField from '@mui/material/TextField'
-// import Button from '@mui/material/Button'
-// import Box from '@mui/material/Box'
-// import Typography from '@mui/material/Typography'
-// import instance from 'src/services/httpService'
-
-// interface OtpContextType {
-//   triggerGlobalOtp: (retryConfig: any, errorInstance: any) => Promise<any>
-// }
-
-// const OtpContext = createContext<OtpContextType | undefined>(undefined)
-
-// let triggerOtpFormOutsideReact: ((retryConfig: any, errorInstance: any) => Promise<any>) | null = null
-
-// export const triggerGlobalOtpVerification = (retryConfig: any, errorInstance: any) => {
-//   if (triggerOtpFormOutsideReact) {
-//     return triggerOtpFormOutsideReact(retryConfig, errorInstance)
-//   }
-//   return Promise.reject(new Error('OtpProvider is not initialized.'))
-// }
-
-// export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
-//   const [open, setOpen] = useState(false)
-//   const [otp, setOtp] = useState('')
-//   const [error, setError] = useState('')
-//   const [pendingRequest, setPendingRequest] = useState<any>(null)
-//   const [errorPayload, setErrorPayload] = useState<any>(null)
-//   const [resolver, setResolver] = useState<any>(null)
-
-//   const triggerGlobalOtp = (retryConfig: any, errorInstance: any) => {
-//     
-//     setOpen(true)
-//     setOtp('')
-//     setError('')
-//     setPendingRequest(retryConfig)
-//     setErrorPayload(errorInstance)
-
-//     return new Promise((resolve, reject) => {
-//       setResolver({ resolve, reject })
-//     })
-//   }
-
-//   triggerOtpFormOutsideReact = triggerGlobalOtp
-
-//   const handleVerify = async () => {
-//     try {
-//       setError('')
-//       const headers = errorPayload?.response?.headers
-//       const challengeId = headers?.['x-2fa-challenge-id']
-//       const verificationToken = headers?.['x-2fa-verification-token']
-//       
-
-//       const response = await instance.request({
-//         method: pendingRequest.method,
-//         url: pendingRequest.url,
-//         data: JSON.parse(pendingRequest.data),
-//         params: pendingRequest.params,
-//         headers: {
-//           ...pendingRequest.headers,
-//           'x-2fa-challenge-id': challengeId,
-//           'x-2fa-verification-token': verificationToken,
-//           'x-2fa-otp': otp
-//         }
-//       })
-
-//       
-
-//       setOpen(false)
-
-//     } catch (err: any) {
-//       setError(err.response?.data?.message || 'Invalid OTP. Please try again.')
-//     }
-//   }
-
-//   return (
-//     <OtpContext.Provider value={{ triggerGlobalOtp }}>
-//       {children}
-//       <Dialog open={open}  maxWidth='xs' fullWidth disableEscapeKeyDown>
-//         <DialogTitle sx={{ textAlign: 'center', pb: 0 }}>
-//           <Typography variant='h5' component='span' fontWeight='600'>
-//             Security Verification Required
-//           </Typography>
-//         </DialogTitle>
-//         <DialogContent>
-//           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 4, gap: 3 }}>
-//             <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>
-//               Please enter the one-time authentication code sent to your registered device.
-//             </Typography>
-//             <TextField
-//               fullWidth
-//               label='OTP Code'
-//               variant='outlined'
-//               value={otp}
-//               onChange={e => setOtp(e.target.value)}
-//               error={!!error}
-//               helperText={error}
-//               inputProps={{ maxLength: 6, style: { textAlign: 'center', letterSpacing: '0.3em', fontSize: '1.2rem' } }}
-//             />
-//             <Button fullWidth size='large' variant='contained' onClick={handleVerify} disabled={otp.length < 4}>
-//               Verify Code
-//             </Button>
-//           </Box>
-//         </DialogContent>
-//       </Dialog>
-//     </OtpContext.Provider>
-//   )
-// }
-
 import React, { createContext, useState, useRef, ChangeEvent, KeyboardEvent, ClipboardEvent, useEffect } from 'react'
 import Dialog from '@mui/material/Dialog'
 import DialogContent from '@mui/material/DialogContent'
@@ -125,6 +13,12 @@ import { Button } from '@mui/material'
 import otpConfig from 'src/configs/OTPConfig.json'
 import themeConfig from 'src/configs/themeConfig'
 import toast from 'react-hot-toast'
+import Radio from '@mui/material/Radio'
+import RadioGroup from '@mui/material/RadioGroup'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import { AxiosError, AxiosResponse } from 'axios'
+import { AxiosErrorResponse } from 'src/types/api'
+import { getBrowserInfo } from 'src/@core/helper/browserInfo'
 
 const otpStyles = {
   dialogPaper: {
@@ -201,6 +95,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
   const [pendingRequest, setPendingRequest] = useState<any>(null)
   const [errorPayload, setErrorPayload] = useState<any>(null)
   const [resolver, setResolver] = useState<any>(null)
+  const [trustedDevice, setTrustedDevice] = useState<'yes' | 'no'>('no')
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([])
 
@@ -226,6 +121,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
     setLoading(false)
     setPendingRequest(retryConfig)
     setErrorPayload(errorInstance)
+    setTrustedDevice('no')
 
     return new Promise((resolve, reject) => {
       setResolver({ resolve, reject })
@@ -275,6 +171,42 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
     otpRefs.current[Math.min(pasted.length, OTP_LENGTH - 1)]?.focus()
   }
 
+  const bindTrustedDevice = async (loginResponse: any, challengeId?: string, verificationToken?: string) => {
+    const token =
+      loginResponse?.data?.token ||
+      loginResponse?.data?.accessToken ||
+      loginResponse?.data?.data?.token ||
+      loginResponse?.data?.data?.accessToken
+
+    await instance
+      .request({
+        method: 'POST',
+        url: '/device-management-service/api/user/register',
+        data: {
+          userId: loginResponse.data.userDTO.userId,
+          deviceId: localStorage.getItem('deviceId'),
+          createdBy: loginResponse.data.userDTO.username,
+          osVersion: getBrowserInfo().version,
+          deviceType: 'WEB',
+          manufacturer: getBrowserInfo().name
+        },
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(challengeId ? { 'x-2fa-challenge-id': challengeId } : {}),
+          ...(verificationToken ? { 'x-2fa-verification-token': verificationToken } : {})
+        }
+      })
+      .then((res: AxiosResponse) => {
+        toast.success(res?.data?.message || 'Device registered successfully.')
+      })
+      .catch((err: AxiosErrorResponse) => {
+        // @ts-ignore
+        toast.error('Device binding fail because ' + err?.response?.data?.message || 'Unable to register device.', {
+          duration: 5000
+        })
+      })
+  }
+
   const handleVerifySubmit = async () => {
     try {
       setLoading(true)
@@ -299,12 +231,19 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
       })
 
       if (response.status === 200) {
+        if (pendingRequest?.url?.includes('auth/login') && trustedDevice === 'yes') {
+          try {
+            await bindTrustedDevice(response, challengeId, verificationToken)
+          } catch (bindErr) {
+            console.error('Trusted device bind failed:', bindErr)
+          }
+        }
+
         setOpen(false)
         setLoading(false)
+        setTrustedDevice('no')
         setAttemptsLeft(otpConfig.MAX_OTP_RESEND_ATTEMPTS)
         if (resolver) resolver.resolve(response)
-      } else {
-        
       }
     } catch (err: any) {
       //     setOpen(false)
@@ -321,7 +260,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false)
         setAttemptsLeft(otpConfig.MAX_OTP_RESEND_ATTEMPTS)
         if (resolver) {
-          
+
           resolver.reject(err)
         }
         setError(err?.response?.data?.message || 'Request Failed. Please try again.')
@@ -330,8 +269,8 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
   }
 
   const handleClose = () => {
-    
     setOpen(false)
+    setTrustedDevice('no')
     setLoading(false)
     setAttemptsLeft(otpConfig.MAX_OTP_RESEND_ATTEMPTS)
     if (resolver) resolver.reject(new Error('OTP operation cancelled.'))
@@ -359,12 +298,13 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
 
     if (attemptsLeft !== 0) {
       try {
+        setResendLoading(true)
         setError('')
 
         const response = await instance.request({
           method: pendingRequest.method,
           url: pendingRequest.url,
-          data: JSON.parse(pendingRequest.data),
+          data: typeof pendingRequest.data === 'string' ? JSON.parse(pendingRequest.data) : pendingRequest.data,
           params: pendingRequest.params,
           // @ts-ignore
           _isResendRequest: true
@@ -375,12 +315,14 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         setOtps(Array(OTP_LENGTH).fill(''))
-        
+
       } catch (err: any) {
         if (err.response && err.response.headers) {
           setErrorPayload(err)
         }
         setError(err.response?.data?.message || 'Failed to resend authentication code.')
+      } finally {
+        setResendLoading(false)
       }
     }
   }
@@ -394,7 +336,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         maxWidth='xs'
         fullWidth
         disableEscapeKeyDown
-        PaperProps={{ sx: {...otpStyles.dialogPaper, minHeight: '500px'} }}
+        PaperProps={{ sx: { ...otpStyles.dialogPaper, minHeight: '500px' } }}
         disableScrollLock={false}
         slotProps={{
           backdrop: {
@@ -467,6 +409,61 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
                 {error}
               </Typography>
             )} */}
+
+            {pendingRequest?.url?.includes('auth/login') && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  bgcolor: '#F9FAFB',
+                  border: '1px solid #E5E7EB',
+                  borderRadius: '12px',
+                  py: 1.5,
+                  px: 2,
+                  mb: 2
+                }}
+              >
+                <Typography sx={{ color: '#0D2147', fontSize: '14px', fontWeight: 600, textAlign: 'center', mb: 0.5 }}>
+                  Do you want to mark this device as Trusted Device
+                </Typography>
+
+                <RadioGroup
+                  row
+                  name='trusted-device-radio-group'
+                  value={trustedDevice}
+                  onChange={e => setTrustedDevice(e.target.value as 'yes' | 'no')}
+                  sx={{ gap: 3, justifyContent: 'center' }}
+                >
+                  <FormControlLabel
+                    value='yes'
+                    control={
+                      <Radio
+                        disabled={loading}
+                        sx={{
+                          color: '#6B7280',
+                          '&.Mui-checked': { color: '#009B63' }
+                        }}
+                      />
+                    }
+                    label={<Typography sx={{ fontSize: '14px', fontWeight: 500, color: '#111827' }}>Yes</Typography>}
+                  />
+                  <FormControlLabel
+                    value='no'
+                    control={
+                      <Radio
+                        disabled={loading}
+                        sx={{
+                          color: '#6B7280',
+                          '&.Mui-checked': { color: '#009B63' }
+                        }}
+                      />
+                    }
+                    label={<Typography sx={{ fontSize: '14px', fontWeight: 500, color: '#111827' }}>No</Typography>}
+                  />
+                </RadioGroup>
+              </Box>
+            )}
 
             {attemptsLeft !== 0 && (
               <Box sx={otpStyles.resendDescription}>
