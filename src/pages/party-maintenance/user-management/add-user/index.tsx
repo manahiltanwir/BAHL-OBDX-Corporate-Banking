@@ -69,6 +69,7 @@ const StyledPartyLabel = styled(Typography)(({ theme }) => ({
 const alphabetOnlyRegex = /^[A-Za-z\s]+$/
 const cnicRegex = /^\d{5}-\d{7}-\d{1}$/
 const mobileNumberRegex = /^[0-9]{11}$/
+const numbersOnlyRegex = /^[0-9]*$/
 
 const schema = yup.object().shape({
   username: yup
@@ -155,7 +156,15 @@ const schema = yup.object().shape({
     .required('Mobile Number is required')
     .matches(mobileNumberRegex, 'Mobile Number must be exactly 11 digits and numbers only'),
 
-  landlineNumber: yup.string().optional().max(30),
+  landlineNumber: yup
+    .string()
+    .nullable()
+    .transform(value => (value === '' ? null : value))
+    .matches(numbersOnlyRegex, {
+      message: 'Landline Number must contain numbers only',
+      excludeEmptyString: true
+    })
+    .max(15, 'Landline Number cannot exceed 30 digits'),
 
   addressLineOne: yup.string().required('Address Line is required').max(50),
 
@@ -281,8 +290,17 @@ const Page = () => {
     if (isSubmitted) trigger(['cnic'])
   }, [nationality])
 
+  // Close open dropdown when page or outer scroll container scrolls
   useEffect(() => {
     if (!openSelect) return
+
+    const handleScroll = (event: Event) => {
+      const target = event.target
+      const isInsideMenu = target instanceof Element && target.closest('.MuiMenu-paper')
+      if (!isInsideMenu) {
+        setOpenSelect(null)
+      }
+    }
 
     const preventPageScroll = (event: WheelEvent) => {
       const target = event.target
@@ -293,9 +311,13 @@ const Page = () => {
       }
     }
 
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
     window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
 
-    return () => window.removeEventListener('wheel', preventPageScroll, true)
+    return () => {
+      window.removeEventListener('scroll', handleScroll, { capture: true })
+      window.removeEventListener('wheel', preventPageScroll, true)
+    }
   }, [openSelect])
 
   const handleCheckAvailability = () => {
@@ -331,7 +353,7 @@ const Page = () => {
           )
         }
       })
-      .catch((err) => {
+      .catch(err => {
         setError(
           'username',
           {
@@ -723,19 +745,6 @@ const Page = () => {
           {/* Limits & Roles */}
           <Grid item xs={12} paddingBottom={5}>
             <StyledFormCard>
-              {/* <StyledSectionTitle>Limits & Roles</StyledSectionTitle>
-
-              <Grid container spacing={3} sx={{ mb: 3.5 }}>
-                <Grid item xs={12} sm={6} md={4}>
-                  <ControlledTextField name='limit' control={control} select label='Limit'>
-                    <MenuItem value='50k'>50,000 PKR</MenuItem>
-                    <MenuItem value='250k'>250,000 PKR</MenuItem>
-                    <MenuItem value='500k'>500,000 PKR</MenuItem>
-                    <MenuItem value='1m'>1,000,000 PKR (Maximum Authorized)</MenuItem>
-                  </ControlledTextField>
-                </Grid>
-              </Grid> */}
-
               <Typography variant='body2' sx={{ fontWeight: 600, mb: 1 }}>
                 Roles
               </Typography>

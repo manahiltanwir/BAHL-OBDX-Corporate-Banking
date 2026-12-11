@@ -13,11 +13,11 @@ const Services = {
   getUsers(body: UserManagementForm): Promise<AxiosResponse> {
     return requests.post(`/usermanagement-service/users/search`, body)
   },
-  resendUsername(userId: string): Promise<AxiosResponse> {
-    return requests.post(`/usermanagement-service/users/resendusername/${userId}`)
+  resendUsername(userId: string, username?: string): Promise<AxiosResponse> {
+    return requests.post(`/usermanagement-service/users/resendusername/${userId}`, { username })
   },
-  resetPassword(userId: string): Promise<AxiosResponse> {
-    return requests.post(`/usermanagement-service/users/resetpassword/${userId}`)
+  resetPassword(userId: string, username?: string): Promise<AxiosResponse> {
+    return requests.post(`/usermanagement-service/users/resetpassword/${userId}`, { username })
   },
   getById(id: string): Promise<AxiosResponse> {
     return requests.get(`/usermanagement-service/users/search/userid/${id}`)

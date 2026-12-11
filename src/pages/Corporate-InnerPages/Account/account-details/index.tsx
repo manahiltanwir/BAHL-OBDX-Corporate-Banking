@@ -300,14 +300,39 @@ const Page = () => {
   }
 
   const handleCopy = async () => {
-    if (!account) return
+  if (!account) return;
+
+  // 1. Agar HTTPS ya localhost hai to modern API use karein
+  if (navigator.clipboard && window.isSecureContext) {
     try {
-      await navigator.clipboard.writeText(account.accountNumber)
-      setCopied(true)
-    } catch {
-      // clipboard access can fail — fail silently
+      await navigator.clipboard.writeText(account.accountNumber);
+      setCopied(true);
+      return;
+    } catch (err) {
+      console.error('Clipboard API failed:', err);
     }
   }
+
+  // 2. Fallback: HTTP server ke liye purana tareeqa
+  try {
+    const textArea = document.createElement('textarea');
+    textArea.value = account.accountNumber;
+    textArea.style.position = 'fixed'; // Screen scroll hone se bachane ke liye
+    textArea.style.left = '-9999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    
+    if (successful) {
+      setCopied(true);
+    }
+  } catch (err) {
+    console.error('Fallback copy failed:', err);
+  }
+};
 
   if (loading) {
     return (
@@ -360,9 +385,9 @@ const Page = () => {
 
             <Divider sx={{ my: 3 }} />
 
-            <Typography variant='caption' color='text.secondary'>
+            {/* <Typography variant='caption' color='text.secondary'>
               Account
-            </Typography>
+            </Typography> */}
             <FormControl fullWidth sx={{ mt: 0.5 }} disabled={availableAccounts.length === 0}>
               <Select
                 displayEmpty
@@ -371,7 +396,7 @@ const Page = () => {
                 sx={{ fontSize: '1.05rem', fontWeight: 600, '& .MuiSelect-select': { py: 1.5 } }}
                 MenuProps={{ PaperProps: { style: { maxHeight: 320 } } }}
                 renderValue={() => (
-                  <Typography component='span' sx={{ fontSize: '1.05rem', fontWeight: 600, color: 'text.disabled' }}>
+                  <Typography component='span' sx={{ fontSize: '1.05rem', color: 'text.disabled' }}>
                     Choose an account
                   </Typography>
                 )}
@@ -382,8 +407,9 @@ const Page = () => {
                   </MenuItem>
                 )}
                 {availableAccounts.map(acc => (
-                  <MenuItem key={acc.accountNumber} value={acc.accountNumber} sx={{ fontSize: '1.05rem', fontWeight: 600 }}>
-                    {acc.accountTitle} — {acc.accountNumber}
+                  <MenuItem key={acc.accountNumber} value={acc.accountNumber} sx={{ fontSize: '1.05rem' }}>
+                    {/* {acc.accountTitle} — {acc.accountNumber} */}
+                    {acc.accountNumber}
                   </MenuItem>
                 ))}
               </Select>

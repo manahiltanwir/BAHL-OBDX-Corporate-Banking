@@ -1,12 +1,31 @@
 import React from 'react'
-import { Avatar, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, IconButton, Typography } from '@mui/material'
+import {
+  Avatar,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Grid,
+  IconButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography
+} from '@mui/material'
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn'
 import CloseIcon from '@mui/icons-material/Close'
 import CheckIcon from '@mui/icons-material/Check'
 import ClearIcon from '@mui/icons-material/Clear'
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
 import LoadingButton from '@mui/lab/LoadingButton'
-import { ApprovalRequest, RequestApprover, approverActionStyle, colors, formatAmount, statusChipStyle } from '../Types'
+import { ApprovalRequest, PayloadEntry, RequestApprover, approverActionStyle, colors, formatAmount, statusChipStyle } from '../Types'
 import { StyledInfoLabel } from '../Styled'
 import { useAuth } from 'src/hooks/useAuth'
 
@@ -33,7 +52,106 @@ const Field = ({ label, value, mono = false, xs = 12, sm = 6 }: { label: string;
   )
 }
 
-const approversGridColumns = { xs: '1fr', sm: '56px minmax(0, 1.4fr) 104px minmax(0, 1.6fr)' }
+const prettifyKey = (key: string) =>
+  key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/^./, char => char.toUpperCase())
+
+const PayloadGrid = ({ entries }: { entries: PayloadEntry[] }) => (
+  <Box
+    sx={{
+      display: 'grid',
+      gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+      gap: 2,
+      p: 2,
+      border: '1px solid',
+      borderColor: 'divider',
+      borderRadius: 1.5
+    }}
+  >
+    {entries.map((entry, index) => (
+      <Box key={`${entry.key}-${index}`} sx={{ minWidth: 0 }}>
+        <Typography variant='caption' sx={{ ...wrapText, display: 'block', color: 'text.secondary', fontWeight: 700 }}>
+          {entry.key}
+        </Typography>
+        <Typography variant='body2' sx={{ ...wrapText, fontWeight: 600 }}>
+          {entry.value}
+        </Typography>
+      </Box>
+    ))}
+  </Box>
+)
+
+const PayloadTableView = ({ entry }: { entry: PayloadEntry }) => {
+  if (!entry.table) return null
+
+  const { columns, rows } = entry.table
+
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', fontWeight: 700, mb: 0.75 }}>
+        {prettifyKey(entry.key)} ({rows.length})
+      </Typography>
+      <TableContainer sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
+        <Table size='small' sx={{ minWidth: 360 }}>
+          <TableHead>
+            <TableRow sx={{ bgcolor: 'action.hover' }}>
+              <TableCell sx={{ fontWeight: 700, width: 48 }}>#</TableCell>
+              {columns.map(column => (
+                <TableCell key={column} sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                  {prettifyKey(column)}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row, rowIndex) => (
+              <TableRow key={rowIndex} sx={{ '&:last-child td': { borderBottom: 0 } }}>
+                <TableCell>{rowIndex + 1}</TableCell>
+                {columns.map(column => (
+                  <TableCell key={column} sx={wrapText}>
+                    {row[column]}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
+  )
+}
+
+const PayloadBlock = ({ entries }: { entries: PayloadEntry[] }) => {
+  const simpleEntries = entries.filter(entry => !entry.table && !entry.fields)
+  const nestedEntries = entries.filter(entry => Boolean(entry.fields))
+  const tableEntries = entries.filter(entry => Boolean(entry.table))
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {simpleEntries.length > 0 && <PayloadGrid entries={simpleEntries} />}
+
+      {nestedEntries.map((entry, index) => (
+        <Box key={`${entry.key}-${index}`} sx={{ minWidth: 0 }}>
+          <Typography variant='caption' sx={{ display: 'block', color: 'text.secondary', fontWeight: 700, mb: 0.75 }}>
+            {prettifyKey(entry.key)}
+          </Typography>
+          <PayloadBlock entries={entry.fields!} />
+        </Box>
+      ))}
+
+      {tableEntries.map((entry, index) => (
+        <PayloadTableView key={`${entry.key}-${index}`} entry={entry} />
+      ))}
+    </Box>
+  )
+}
+
+const approversGridColumns = {
+  xs: '1fr',
+  sm: '56px minmax(0, 1.3fr) 104px minmax(0, 1.5fr) minmax(0, 1fr)'
+}
 
 const ApproversGrid = ({ approvers }: { approvers: RequestApprover[] }) => (
   <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
@@ -47,7 +165,7 @@ const ApproversGrid = ({ approvers }: { approvers: RequestApprover[] }) => (
         bgcolor: 'action.hover'
       }}
     >
-      {['Level', 'Approver', 'Status', 'Remarks'].map(heading => (
+      {['Level', 'Approver', 'Status', 'Remarks', 'Date'].map(heading => (
         <StyledInfoLabel key={heading} sx={{ mb: 0 }}>
           {heading}
         </StyledInfoLabel>
@@ -61,7 +179,7 @@ const ApproversGrid = ({ approvers }: { approvers: RequestApprover[] }) => (
 
       return (
         <Box
-          key={`${approver.id}-${approver.sequenceNo}`}
+          key={`${approver.id}-${approver.sequenceNo}-${index}`}
           sx={{
             display: 'grid',
             gridTemplateColumns: approversGridColumns,
@@ -111,6 +229,18 @@ const ApproversGrid = ({ approvers }: { approvers: RequestApprover[] }) => (
               {approver.remarks ?? '-'}
             </Typography>
           </Box>
+
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              variant='caption'
+              sx={{ display: { xs: 'block', sm: 'none' }, color: 'text.secondary', fontWeight: 700 }}
+            >
+              Date
+            </Typography>
+            <Typography variant='body2' sx={wrapText}>
+              {approver.actionDate ?? '-'}
+            </Typography>
+          </Box>
         </Box>
       )
     })}
@@ -131,6 +261,7 @@ const RequestDetailsDialog = ({
   if (!request) return null
   const hasAmount = request.amount !== undefined && request.amount !== null
   const hasApprovers = Boolean(request.approvers && request.approvers.length > 0)
+  const hasPayload = Boolean(request.payload && request.payload.length > 0)
   const isActionable = request.status === 'pending' || request.status === 'in_progress'
   const isInitiator = Boolean(request.makerId) && request.makerId === currentUserId
   const showActions = isActionable && canAction && !isInitiator
@@ -194,7 +325,7 @@ const RequestDetailsDialog = ({
         </Box>
 
         <Grid container spacing={3}>
-          <Field label='Request ID' value={request.id} mono />
+          {/* <Field label='Request ID' value={request.id} mono /> */}
           <Grid item xs={12} sm={6}>
             <StyledInfoLabel>Status</StyledInfoLabel>
             <Chip
@@ -213,10 +344,10 @@ const RequestDetailsDialog = ({
           )}
           <Field label='Initiated Date' value={request.initiatedDate} />
           <Field label='Actioned Date' value={request.actionedDate} />
-          <Field label='Service' value={request.serviceId} />
-          <Field label='Context ID' value={request.contextId} />
+          {/* <Field label='Service' value={request.serviceId} /> */}
+          {/* <Field label='Context ID' value={request.contextId} /> */}
           <Field label='Current Step' value={request.step} />
-          <Field label='Workflow ID' value={request.workflowId} />
+          {/* <Field label='Workflow ID' value={request.workflowId} /> */}
 
           {request.details && (
             <>
@@ -224,6 +355,18 @@ const RequestDetailsDialog = ({
                 <Divider sx={{ my: 1 }} />
               </Grid>
               <Field label='Details' value={request.details} xs={12} sm={12} />
+            </>
+          )}
+
+          {hasPayload && (
+            <>
+              <Grid item xs={12}>
+                <Divider sx={{ my: 1 }} />
+              </Grid>
+              <Grid item xs={12}>
+                <StyledInfoLabel>Payload</StyledInfoLabel>
+                <PayloadBlock entries={request.payload!} />
+              </Grid>
             </>
           )}
 

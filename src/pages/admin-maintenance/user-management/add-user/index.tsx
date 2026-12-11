@@ -23,7 +23,6 @@ import * as yup from 'yup'
 import { InputField } from 'src/@core/components/form'
 import { useAdminUserManagement } from 'src/@core/hooks/apps/useAdminUserManagement'
 import { AdminUserManagementService } from 'src/services'
-import { NATIONALITIES, PAKISTAN, REGIONS } from 'src/@core/constants/countries'
 
 const ADMIN_ENTERPRISE_ROLE_ID = '100000'
 
@@ -48,9 +47,11 @@ const StyledSectionTitle = styled(Typography)(({ theme }) => ({
   fontWeight: 700,
   marginBottom: theme.spacing(3)
 }))
+
 const alphabetOnlyRegex = /^[A-Za-z\s]+$/
 const cnicRegex = /^\d{5}-\d{7}-\d{1}$/
 const mobileNumberRegex = /^[0-9]{11}$/
+const numbersOnlyRegex = /^[0-9]*$/
 
 const schema = yup.object().shape({
   username: yup
@@ -81,43 +82,30 @@ const schema = yup.object().shape({
     .matches(alphabetOnlyRegex, 'Only alphabets are allowed')
     .max(30),
 
-  passport: yup
-    .string()
-    .nullable()
-    .transform(value => (value === '' ? null : value))
-    .max(30),
-
   cnic: yup
     .string()
     .nullable()
     .transform(value => (value === '' ? null : value))
-    .max(30, 'National Identification No cannot exceed 30 characters')
-    .test('national-id-rule', function (value) {
-      const { nationality } = this.parent
+    .required('National Identification No is required')
+    .matches(cnicRegex, 'National Identification No must be in format: 12345-1234567-1')
+    .max(30, 'National Identification No cannot exceed 30 characters'),
 
-      if (!value) {
-        return this.createError({ message: 'National Identification No is required' })
-      }
-
-      if (nationality === PAKISTAN && !cnicRegex.test(value)) {
-        return this.createError({ message: 'National Identification No must be in format: 12345-1234567-1' })
-      }
-
-      return true
-    }),
-  nationality: yup.string().required('Nationality is required'),
-
-  region: yup.string().required('Time Zone Region is required'),
-
-  email: yup.string().required().email('Enter a valid email').max(50),
-  // email: yup.string().required('Email is required').email('Enter a valid email').max(50),
+  email: yup.string().required('Email is required').email('Enter a valid email').max(50),
 
   mobileNumber: yup
     .string()
     .required('Mobile Number is required')
     .matches(mobileNumberRegex, 'Mobile Number must be exactly 11 digits and numbers only'),
 
-  landlineNumber: yup.string().optional().max(30),
+  landlineNumber: yup
+    .string()
+    .nullable()
+    .transform(value => (value === '' ? null : value))
+    .matches(numbersOnlyRegex, {
+      message: 'Landline Number must contain numbers only',
+      excludeEmptyString: true
+    })
+    .max(15, 'Landline Number cannot exceed 15 digits'),
 
   addressLineOne: yup.string().required('Address Line is required').max(50),
 
@@ -130,6 +118,7 @@ const schema = yup.object().shape({
     .matches(/^[0-9]*$/, 'Zip Code must contain numbers only')
     .max(30, 'Zip Code cannot exceed 30 digits')
 })
+
 const Field = ({ name, label, control }: { name: string; label: string; control: any }) => (
   <Grid item xs={12} sm={6} md={4}>
     <InputField
@@ -144,8 +133,6 @@ const Field = ({ name, label, control }: { name: string; label: string; control:
   </Grid>
 )
 
-
-// Reusable TextField wired to react-hook-form (works for select and date too)
 const ControlledTextField = ({ name, control, children, ...props }: any) => (
   <Controller
     name={name}
@@ -169,19 +156,6 @@ const Page = () => {
   const router = useRouter()
   const { store, getRolesById, addUserData, setAddUserData } = useAdminUserManagement(null)
 
-
-  // const {
-  //   control,
-  //   handleSubmit,
-  //   watch,
-  //   setError,
-  //   getValues,
-  //   formState: { errors }
-  // } = useForm<any>({
-  //   mode: 'onBlur',
-  //   resolver: yupResolver(schema)
-  // })
-
   const {
     control,
     handleSubmit,
@@ -189,10 +163,8 @@ const Page = () => {
     setError,
     getValues,
     clearErrors,
-    trigger,
-    formState: { errors, isSubmitted }
+    formState: { errors }
   } = useForm<any>({
-    // mode: 'onBlur',
     resolver: yupResolver(schema),
     defaultValues: {
       username: addUserData?.username || '',
@@ -201,7 +173,6 @@ const Page = () => {
       mobileNumber: addUserData?.mobileNumber || '',
       landlineNumber: addUserData?.landlineNumber || '',
       cnic: addUserData?.cnic || '',
-      passport: addUserData?.passport || '',
       middleName: addUserData?.middleName || '',
       lastName: addUserData?.lastName || '',
       addressLineOne: addUserData?.addressLineOne || '',
@@ -211,8 +182,7 @@ const Page = () => {
       city: addUserData?.city || '',
       country: addUserData?.country || '',
       zipCode: addUserData?.zipCode || '',
-      nationality: addUserData?.nationality,
-      region: addUserData?.region
+      passport:''
     }
   })
 
@@ -222,23 +192,23 @@ const Page = () => {
   })
   const [roles, setRoles] = useState<RolesState>(addUserData?.roles || {})
   const [isCheckAvailabilityDone, setIsCheckAvailabilityDone] = useState<boolean>(false)
-  const [openSelect, setOpenSelect] = React.useState<'title' | 'region' | 'nationality' | null>(null)
+  const [openSelect, setOpenSelect] = React.useState<'title' | null>(null)
 
+  // Close open dropdown immediately when the page or any scroll container scrolls
   useEffect(() => {
     if (!openSelect) return
 
-    const preventPageScroll = (event: WheelEvent) => {
+    const handleScroll = (event: Event) => {
       const target = event.target
-      const menuPaper = target instanceof Element ? target.closest('.MuiMenu-paper') : null
-
-      if (!menuPaper || menuPaper.scrollHeight <= menuPaper.clientHeight) {
-        event.preventDefault()
+      const isInsideMenu = target instanceof Element && target.closest('.MuiMenu-paper')
+      if (!isInsideMenu) {
+        setOpenSelect(null)
       }
     }
 
-    window.addEventListener('wheel', preventPageScroll, { capture: true, passive: false })
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
 
-    return () => window.removeEventListener('wheel', preventPageScroll, true)
+    return () => window.removeEventListener('scroll', handleScroll, { capture: true })
   }, [openSelect])
 
   const username = watch('username')
@@ -262,7 +232,7 @@ const Page = () => {
   const handleCheckAvailability = () => {
     const username = getValues('username')
 
-    if (username == undefined || username == '' || username == null) {
+    if (!username) {
       setError(
         'username',
         {
@@ -280,7 +250,7 @@ const Page = () => {
           setIsCheckAvailabilityDone(true)
           clearErrors('username')
           toast.success(`${username} is available`)
-        } else if (res.data.data.length > 0) {
+        } else {
           setIsCheckAvailabilityDone(false)
           setError(
             'username',
@@ -292,7 +262,7 @@ const Page = () => {
           )
         }
       })
-      .catch((err) => {
+      .catch(err => {
         setError(
           'username',
           {
@@ -347,7 +317,6 @@ const Page = () => {
         query: {
           ...data,
           title: form.title,
-          // limit: form.limit,
           dob: form.dateOfBirth,
           roles: JSON.stringify(roles)
         }
@@ -355,13 +324,6 @@ const Page = () => {
       '/admin-maintenance/user-management/add-user/review-user'
     )
   }
-
-  const nationality = watch('nationality')
-
-  // Nationality badalne par National Identification No ki validation dobara chale
-  useEffect(() => {
-    if (isSubmitted) trigger(['cnic'])
-  }, [nationality])
 
   return (
     <Grid container>
@@ -395,7 +357,6 @@ const Page = () => {
                   placeholder='Enter User Name'
                   type='text'
                   control={control}
-                // disabled={isCheckAvailabilityDone}
                 />
               </Box>
               <LoadingButton
@@ -459,26 +420,6 @@ const Page = () => {
                 />
               </Grid>
               <Grid item xs={12} sm={6} md={4}>
-                {/* <ControlledTextField
-                  name='title'
-                  control={control}
-                  select
-                  label='Title'
-                  SelectProps={{
-                    open: openSelect === 'title',
-                    onOpen: () => setOpenSelect('title'),
-                    onClose: () => setOpenSelect(null),
-                    MenuProps: {
-                      disableScrollLock: false,
-                      PaperProps: { style: { overscrollBehaviorY: 'contain' } }
-                    }
-                  }}
-                >
-                  <MenuItem value='mr'>Mr</MenuItem>
-                  <MenuItem value='mrs'>Mrs</MenuItem>
-                  <MenuItem value='ms'>Ms</MenuItem>
-                  <MenuItem value='dr'>Dr</MenuItem>
-                </ControlledTextField> */}
                 <TextField
                   select
                   fullWidth
@@ -493,7 +434,7 @@ const Page = () => {
                     onOpen: () => setOpenSelect('title'),
                     onClose: () => setOpenSelect(null),
                     MenuProps: {
-                      disableScrollLock: false,
+                      disableScrollLock: true,
                       PaperProps: { style: { overscrollBehaviorY: 'contain' } }
                     }
                   }}
@@ -505,101 +446,12 @@ const Page = () => {
                 </TextField>
               </Grid>
               <Grid item xs={12} sm={6} md={4}>
-                <ControlledTextField name='region' control={control} select label='Time Zone Region'
-                  SelectProps={{
-                    open: openSelect === 'region',
-                    onOpen: () => setOpenSelect('region'),
-                    onClose: () => setOpenSelect(null),
-                    MenuProps: {
-                      disableScrollLock: false,
-                      PaperProps: { style: { overscrollBehaviorY: 'contain' } }
-                    }
-                  }}
-                >
-                  {REGIONS.map(region => (
-                    <MenuItem key={region} value={region}>
-                      {region}
-                    </MenuItem>
-                  ))}
-                </ControlledTextField>
-                {/* <ControlledTextField
-                  name='region'
-                  control={control}
-                  select
-                  label='Time Zone Region'
-                  SelectProps={{
-                    open: openSelect === 'region',
-                    onOpen: () => setOpenSelect('region'),
-                    onClose: () => setOpenSelect(null),
-                    MenuProps: {
-                      disableScrollLock: false,
-                      PaperProps: { style: { overscrollBehaviorY: 'contain' } }
-                    }
-                  }}
-                >
-                  {REGIONS.map(region => (
-                    <MenuItem key={region} value={region}>
-                      {region}
-                    </MenuItem>
-                  ))}
-                </ControlledTextField> */}
-              </Grid>
-              <Grid item xs={12} sm={6} md={4}>
-                <ControlledTextField
-                  name='nationality'
-                  control={control}
-                  select
-                  label='Nationality'
-                  SelectProps={{
-                    open: openSelect === 'nationality',
-                    onOpen: () => setOpenSelect('nationality'),
-                    onClose: () => setOpenSelect(null),
-                    MenuProps: {
-                      disableScrollLock: false,
-                      PaperProps: { style: { maxHeight: 320, overscrollBehaviorY: 'contain' } }
-                    }
-                  }}
-                >
-                  {NATIONALITIES.map(country => (
-                    <MenuItem key={country} value={country}>
-                      {country}
-                    </MenuItem>
-                  ))}
-                </ControlledTextField>
-                {/* <ControlledTextField
-                  name='nationality'
-                  control={control}
-                  select
-                  label='Nationality'
-                  SelectProps={{
-                    open: openSelect === 'nationality',
-                    onOpen: () => setOpenSelect('nationality'),
-                    onClose: () => setOpenSelect(null),
-                    MenuProps: {
-                      disableScrollLock: false,
-                      PaperProps: { style: { maxHeight: 320, overscrollBehaviorY: 'contain' } }
-                    }
-                  }}
-                >
-                  {NATIONALITIES.map(country => (
-                    <MenuItem key={country} value={country}>
-                      {country}
-                    </MenuItem>
-                  ))}
-                </ControlledTextField> */}
-              </Grid>
-              <Field name='passport' label='Passport No' control={control} />
-              <Grid item xs={12} sm={6} md={4}>
                 <InputField
                   fullWidth
                   size='small'
                   name='cnic'
                   label='National Identification No *'
-                  placeholder={
-                    nationality === PAKISTAN
-                      ? 'Enter National Identification No (12345-1234567-1)'
-                      : 'Enter National Identification No'
-                  }
+                  placeholder='Enter National Identification No (12345-1234567-1)'
                   type='text'
                   control={control}
                 />
@@ -643,12 +495,11 @@ const Page = () => {
                   size='small'
                   name='landlineNumber'
                   label='Landline No'
-                  placeholder={`Enter Landline No`}
+                  placeholder='Enter Landline No'
                   type='tel'
                   control={control}
                 />
               </Grid>
-              {/* <Field name='landlineNumber' label='Landline No' control={control} /> */}
               <Field name='addressLineOne' label='Address Line No' control={control} />
               <Field name='country' label='Country' control={control} />
               <Field name='city' label='City' control={control} />
@@ -669,8 +520,6 @@ const Page = () => {
         {/* Limits & Roles */}
         <Grid item xs={12} paddingBottom={5}>
           <StyledFormCard>
-            {/* <StyledSectionTitle>Roles</StyledSectionTitle> */}
-
             <Typography variant='body2' sx={{ fontWeight: 600, mb: 1 }}>
               Roles
             </Typography>

@@ -344,7 +344,7 @@ const savedBeneficiaries = useMemo(
   }
 
   const handleCancel = () => {
-    router.push('/Corporate-InnerPages/International-Payments/single-payment')
+    router.push('/corporate-dashboard')
   }
 
   const isFormValid = () => {

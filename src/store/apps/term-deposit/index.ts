@@ -1,4 +1,5 @@
 import { createSlice, createAsyncThunk, Dispatch } from '@reduxjs/toolkit'
+import toast from 'react-hot-toast'
 import {AppDispatch, RootState } from 'src/store'
 import { getTermDepositAccounts, getTermDepositDetails } from 'src/services'
 import { TermDepositAccount, TermDepositDetails, TermDepositDetailsPayload } from 'src/types/apps/termDeposit'
@@ -16,9 +17,12 @@ const assertSuccess = (status: string) => {
 
 const ApiError = (error: any, dispatch: AppDispatch, rejectWithValue:
 (reason: string) => any) => {
-  const message = error?.response?.data?.message || 'Something went wrong'
+  const data = error?.response?.data
+  const message = data?.message || data?.error_message || error?.message || 'Something went wrong'
 
   dispatch(termDepositSlice.actions.handleStatus('error'))
+  toast.error(message)
+
   return rejectWithValue(message)
 }
 
