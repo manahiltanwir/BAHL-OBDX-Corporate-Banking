@@ -992,7 +992,7 @@ const AuthProvider = ({ children }: Props) => {
       cookieString += encodeURIComponent(stringifiedValue)
     }
 
-    cookieString += `; path=/; SameSite=Lax${getSecureCookieFlag()}`
+    cookieString += `; path=/; SameSite=Lax`
 
     document.cookie = cookieString
   }
@@ -1013,7 +1013,7 @@ const AuthProvider = ({ children }: Props) => {
   }
 
   function removeCookie(name: string) {
-    document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax${getSecureCookieFlag()}`
+    document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax`
   }
 
   const saveLogin = (

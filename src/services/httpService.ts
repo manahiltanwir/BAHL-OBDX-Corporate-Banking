@@ -33,7 +33,7 @@ function setCookie(name: string, value: any) {
   } else {
     cookieString = name + '=' + JSON.stringify(value)
   }
-  cookieString += `; path=/; SameSite=Lax${getSecureCookieFlag()}`
+  cookieString += `; path=/; SameSite=Lax`
 
   document.cookie = cookieString
 }
