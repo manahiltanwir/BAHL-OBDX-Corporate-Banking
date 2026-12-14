@@ -5,10 +5,10 @@ import { GetParams } from 'src/types/api'
 
 const Services = {
     getAll(userId : string): Promise<AxiosResponse> {
-      return requests.get(`/account-service/api/useraccounts/${userId}`)
+      return requests.get(`/account-service/api/useraccounts`)
     },
     getById(id: string): Promise<AxiosResponse> {
-      return requests.get(`/account-service/api/useraccounts/${id}`)
+      return requests.get(`/account-service/api/useraccounts`)
     },
     add(body: DashboardForm): Promise<AxiosResponse> {
       return requests.post('/dashboard', body)

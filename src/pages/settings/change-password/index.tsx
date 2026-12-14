@@ -164,7 +164,7 @@ const ChangePassword = () => {
 
     try {
       await UserServices.changePassword({
-        userId: auth.user?.userId,
+        // userId: auth.user?.userId,
         oldPassword: currentPassword,
         newPassword,
         updatedBy: auth.user?.username

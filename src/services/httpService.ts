@@ -5,7 +5,6 @@ import authConfig from 'src/configs/auth'
 import { triggerGlobalOtpVerification } from 'src/context/OtpContext'
 import { triggerGlobalApprovalRequired } from 'src/context/ApprovalRequiredContext'
 
-
 function getCookie(name: any): any | null {
   const nameEQ = encodeURIComponent(name) + '='
   const ca = document.cookie.split(';')
@@ -22,6 +21,11 @@ function getCookie(name: any): any | null {
   return null
 }
 
+const getSecureCookieFlag = (): string => {
+  if (typeof window === 'undefined') return ''
+  return '; Secure'
+}
+
 function setCookie(name: string, value: any) {
   let cookieString
   if (name == 'accessToken' || name == 'refreshToken') {
@@ -29,7 +33,7 @@ function setCookie(name: string, value: any) {
   } else {
     cookieString = name + '=' + JSON.stringify(value)
   }
-  cookieString += '; path=/; SameSite=Lax'
+  cookieString += `; path=/; SameSite=Lax${getSecureCookieFlag()}`
 
   document.cookie = cookieString
 }
@@ -40,7 +44,7 @@ function removeCookie(name: string) {
 
 const instance = axios.create({
   baseURL: 'http://10.90.92.89:49500', // INTERNAL
-  // baseURL: 'http://10.205.5.96:49500', // QA  
+  // baseURL: 'http://10.205.5.96:49500', // QA
   timeout: 100000,
   headers: {
     Accept: 'application/json',
@@ -68,23 +72,18 @@ instance.interceptors.request.use(function (config: any) {
 })
 
 instance.interceptors.response.use(
- async response => {
+  async response => {
     const originalRequest = response.config as any
 
     if (response.data && response.data.status === 'PENDING_APPROVAL') {
-      
       if (originalRequest && !originalRequest?._approvalShown) {
-        
         originalRequest._approvalShown = true
 
         try {
           const finalResponseAfterClick = await triggerGlobalApprovalRequired(originalRequest, response)
 
-          
-
           return finalResponseAfterClick
         } catch (popupError) {
-          
           return response
         }
       }
@@ -93,42 +92,23 @@ instance.interceptors.response.use(
     return response
   },
   async error => {
-
     const originalRequest = error.config
 
-     if (originalRequest && originalRequest._isResendRequest) {
-       return Promise.reject(error)
-     }
+    if (originalRequest && originalRequest._isResendRequest) {
+      return Promise.reject(error)
+    }
 
-    // if (getCookie(authConfig.storageTokenKeyName) && (getCookie(authConfig.refreshTokenKeyName)) && (localStorage.getItem('userData'))) {
-      
-      if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
-        originalRequest._otpRetry = true
+    if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
+      originalRequest._otpRetry = true
 
-        try {
-          const finalSuccessResponse = await triggerGlobalOtpVerification(originalRequest, error)
-          
-          return finalSuccessResponse
-        } catch (otpError) {
-          return Promise.reject(otpError)
-        }
+      try {
+        const finalSuccessResponse = await triggerGlobalOtpVerification(originalRequest, error)
+
+        return finalSuccessResponse
+      } catch (otpError) {
+        return Promise.reject(otpError)
       }
-    // }
-
-    // if(!getCookie(authConfig.storageTokenKeyName) && (!getCookie(authConfig.refreshTokenKeyName)) && (!localStorage.getItem('userData'))){
-      
-    //   if (error.response && error.response.data?.error_code === 'OTP_REQUIRED' && !originalRequest._otpRetry) {
-    //     originalRequest._otpRetry = true
-
-    //     try {
-    //       const finalSuccessResponse = await triggerGlobalOtpVerification(originalRequest, error)
-
-    //       return finalSuccessResponse
-    //     } catch (otpError) {
-    //       return Promise.reject(otpError)
-    //     }
-    //   }
-    // }
+    }
 
     if (error.response && error.response.data?.error_code === 'INVALID_REQUEST' && !originalRequest._retry) {
       originalRequest._retry = true
@@ -158,9 +138,6 @@ instance.interceptors.response.use(
 
         return instance(originalRequest)
       } catch (refreshError) {
-
-        
-
         localStorage.removeItem('userData')
         removeCookie(authConfig.storageTokenKeyName)
         removeCookie(authConfig.refreshTokenKeyName)

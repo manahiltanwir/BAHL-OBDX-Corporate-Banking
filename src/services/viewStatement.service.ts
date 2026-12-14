@@ -15,7 +15,7 @@ const Services = {
   )
 },
     getById(id: string): Promise<AxiosResponse> {
-      return requests.get(`/account-service/api/useraccounts/${id}`)
+      return requests.get(`/account-service/api/useraccounts`)
     },
     add(body: ViewStatementForm): Promise<AxiosResponse> {
       return requests.post('/dashboard', body)

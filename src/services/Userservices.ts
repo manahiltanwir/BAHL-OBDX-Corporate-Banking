@@ -12,7 +12,7 @@ const UserServices = {
   },
 
   changeUsername(body: {
-    userId: string
+    // userId: string
     username: string
     updatedBy: string
   }): Promise<AxiosResponse<any, any>> {

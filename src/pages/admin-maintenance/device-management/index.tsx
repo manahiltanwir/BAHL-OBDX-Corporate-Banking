@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useState } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Button from '@mui/material/Button'
@@ -7,11 +7,8 @@ import TextField from '@mui/material/TextField'
 import Alert from '@mui/material/Alert'
 import CircularProgress from '@mui/material/CircularProgress'
 import Tooltip from '@mui/material/Tooltip'
-import IconButton from '@mui/material/IconButton'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
-import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import RemoveCircleOutlineRoundedIcon from '@mui/icons-material/RemoveCircleOutlineRounded'
 import { useDeviceBinding } from 'src/@core/hooks/apps/useDeviceBinding'
 import { formatDateTime } from 'src/@core/utils/format'
@@ -36,17 +33,13 @@ const Page = () => {
   const [toDate, setToDate] = useState<string>('')
 
   // Data States
-//   const [devices, setDevices] = useState<IAdminDeviceBinding[]>([])
   const [hasSearched, setHasSearched] = useState<boolean>(false)
   const [formError, setFormError] = useState<string>('')
   const [searching, setSearching] = useState<boolean>(false)
   const [deregisteringId, setDeregisteringId] = useState<string | number | null>(null)
-  const [copiedId, setCopiedId] = useState<string | number | null>(null)
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   const { getAllUsersDevices, updateAllUsersDeviceBinding, store } = useDeviceBinding(null)
-
-//   const activeCount = useMemo(() => devices.filter(d => d.status?.toLowerCase() === 'active').length, [devices])
 
   const validateFilters = (): boolean => {
     setFormError('')
@@ -72,45 +65,44 @@ const Page = () => {
     return true
   }
 
- const handleSearch = async (e?: React.FormEvent) => {
-   if (e) e.preventDefault()
-   setFeedbackMsg(null)
+  const handleSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    setFeedbackMsg(null)
 
-   if (!validateFilters()) return
+    if (!validateFilters()) return
 
-   const payload = {
-     username: username.trim() || undefined,
-     PartyId: partyId.trim() || undefined,
-     fromDate: fromDate || undefined,
-     toDate: toDate || undefined
-   }
+    const payload = {
+      username: username.trim() || undefined,
+      PartyId: partyId.trim() || undefined,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined
+    }
 
-   const hasAtLeastOneField = Object.values(payload).some(val => val !== undefined)
+    const hasAtLeastOneField = Object.values(payload).some(val => val !== undefined)
 
-   if (!hasAtLeastOneField) {
-     setFeedbackMsg({
-       type: 'error',
-       text: 'At least one filter field is required.'
-     })
-     return
-   }
+    if (!hasAtLeastOneField) {
+      setFeedbackMsg({
+        type: 'error',
+        text: 'At least one filter field is required.'
+      })
+      return
+    }
 
-   try {
-     setSearching(true)
-     setHasSearched(true)
+    try {
+      setSearching(true)
+      setHasSearched(true)
 
-     await getAllUsersDevices(payload)
-   } catch (error) {
-     console.error('Failed to search user devices:', error)
-     // setDevices([])
-     setFeedbackMsg({
-       type: 'error',
-       text: 'An error occurred while searching for devices. Please try again.'
-     })
-   } finally {
-     setSearching(false)
-   }
- }
+      await getAllUsersDevices(payload)
+    } catch (error) {
+      console.error('Failed to search user devices:', error)
+      setFeedbackMsg({
+        type: 'error',
+        text: 'An error occurred while searching for devices. Please try again.'
+      })
+    } finally {
+      setSearching(false)
+    }
+  }
 
   const handleReset = () => {
     setUsername('')
@@ -119,7 +111,6 @@ const Page = () => {
     setToDate('')
     setFormError('')
     setFeedbackMsg(null)
-    // setDevices([])
     setHasSearched(false)
   }
 
@@ -129,19 +120,6 @@ const Page = () => {
       setDeregisteringId(device.id)
 
       await updateAllUsersDeviceBinding({ id: device.id })
-
-      const nowFormatted = new Date().toISOString().slice(0, 19).replace('T', ' ')
-    //   setDevices(prev =>
-    //     prev.map(item =>
-    //       item.id === device.id
-    //         ? {
-    //             ...item,
-    //             status: 'Inactive',
-    //             updationDate: nowFormatted
-    //           }
-    //         : item
-    //     )
-    //   )
 
       setFeedbackMsg({
         type: 'success',
@@ -206,7 +184,7 @@ const Page = () => {
               <Typography sx={{ fontSize: '11.5px', fontWeight: 600, color: '#94A3B8', letterSpacing: '0.05em' }}>
                 TOTAL DEVICES
               </Typography>
-              <Typography sx={{ fontSize: '20px', fontWeight: 700, color: '#0F172A', mt: 0.25 }}>
+              <Typography sx={{ fontSize: '20px', fontWeight: 700, color: '#0F172A', mt: 0.25, textAlign: 'center' }}>
                 {store.adminEntites.length}
               </Typography>
             </Box>
@@ -215,7 +193,7 @@ const Page = () => {
               <Typography sx={{ fontSize: '11.5px', fontWeight: 600, color: '#94A3B8', letterSpacing: '0.05em' }}>
                 ACTIVE
               </Typography>
-              <Typography sx={{ fontSize: '20px', fontWeight: 700, color: '#059669', mt: 0.25 }}>
+              <Typography sx={{ fontSize: '20px', fontWeight: 700, color: '#059669', mt: 0.25, textAlign: 'center' }}>
                 {store.adminEntites.length}
               </Typography>
             </Box>
@@ -244,7 +222,7 @@ const Page = () => {
             <TextField
               label='Username'
               size='medium'
-              placeholder='kamranadmin'
+              placeholder='Enter Username'
               value={username}
               onChange={e => setUsername(e.target.value)}
               sx={fieldSx}
@@ -253,7 +231,7 @@ const Page = () => {
             <TextField
               label='Party ID'
               size='medium'
-              placeholder='NTN-9991'
+              placeholder='Enter Party Id'
               value={partyId}
               onChange={e => setPartyId(e.target.value)}
               sx={fieldSx}
@@ -398,8 +376,11 @@ const Page = () => {
               {store.adminEntites?.map((device: IDeviceBinding) => {
                 const isActive = device.status?.toLowerCase() === 'active'
                 const isBusy = deregisteringId === device.id
-                const isCopied = copiedId === device.id
-                const resolvedPartyId = device.PartyId || device.PartyId
+                const hasPartyId = Boolean(device.PartyId)
+                const deviceInfoText = `${device.manufacturer} - ${device.deviceType} · OS ${device.osVersion}`
+                const registeredAtText = formatDateTime
+                  ? formatDateTime(device.updationDate)
+                  : String(device.updationDate || '')
 
                 return (
                   <Box
@@ -413,45 +394,14 @@ const Page = () => {
                       '&:hover': { borderColor: '#CBD5E1' }
                     }}
                   >
-                    {/* Top Row: Device Title + Status + Action */}
+                    {/* Top Row: Action */}
                     <Stack
                       direction={{ xs: 'column', sm: 'row' }}
-                      justifyContent='space-between'
+                      justifyContent='flex-end'
                       alignItems={{ xs: 'flex-start', sm: 'center' }}
                       spacing={2}
                       sx={{ pb: 2.5, borderBottom: '1px solid #F1F5F9' }}
                     >
-                      <Box>
-                        <Stack direction='row' alignItems='center' spacing={1.5} flexWrap='wrap'>
-                          <Typography sx={{ fontSize: '17px', fontWeight: 700, color: '#0F172A' }}>
-                            {device.manufacturer}
-                          </Typography>
-                          <Typography sx={{ fontSize: '13.5px', color: '#64748B' }}>
-                            {device.deviceType} · OS {device.osVersion} · ID #{device.id}
-                          </Typography>
-
-                          <Stack direction='row' alignItems='center' spacing={0.75}>
-                            <Box
-                              sx={{
-                                width: 7,
-                                height: 7,
-                                borderRadius: '50%',
-                                bgcolor: isActive ? '#10B981' : '#EF4444'
-                              }}
-                            />
-                            <Typography
-                              sx={{
-                                fontSize: '12.5px',
-                                fontWeight: 600,
-                                color: isActive ? '#059669' : '#DC2626'
-                              }}
-                            >
-                              {device.status}
-                            </Typography>
-                          </Stack>
-                        </Stack>
-                      </Box>
-
                       {isActive && (
                         <Button
                           variant='outlined'
@@ -478,46 +428,62 @@ const Page = () => {
                       sx={{
                         mt: 2.5,
                         display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+                        gridTemplateColumns: {
+                          xs: '1fr',
+                          sm: 'repeat(2, 1fr)',
+                          md: hasPartyId ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)'
+                        },
                         gap: 2.5
                       }}
                     >
-                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC' }}>
-                        <Typography sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>USER ID</Typography>
-                        <Typography sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
-                          {device.userId}
+                      {/* DEVICE MANUFACTURER */}
+                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC', minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                          DEVICE MANUFACTURER
                         </Typography>
+                        <Tooltip title={deviceInfoText}>
+                          <Typography noWrap sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
+                            {deviceInfoText}
+                          </Typography>
+                        </Tooltip>
                       </Box>
 
-                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC' }}>
-                        <Typography sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>PARTY ID</Typography>
-                        <Typography sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
-                          {resolvedPartyId}
+                      {/* PARTY ID */}
+                      {hasPartyId && (
+                        <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC', minWidth: 0 }}>
+                          <Typography noWrap sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                            PARTY ID
+                          </Typography>
+                          <Tooltip title={String(device.PartyId)}>
+                            <Typography noWrap sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
+                              {device.PartyId}
+                            </Typography>
+                          </Tooltip>
+                        </Box>
+                      )}
+
+                      {/* USERNAME */}
+                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC', minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                          USERNAME
                         </Typography>
+                        <Tooltip title={device.createdBy || ''}>
+                          <Typography noWrap sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
+                            {device.createdBy}
+                          </Typography>
+                        </Tooltip>
                       </Box>
 
-                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC' }}>
-                        <Typography sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
-                          CREATED BY
+                      {/* DEVICE REGISTERED AT */}
+                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC', minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                          DEVICE REGISTERED AT
                         </Typography>
-                        <Typography sx={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
-                          {device.createdBy}
-                        </Typography>
-                        <Typography sx={{ fontSize: '12px', color: '#64748B', mt: 0.5 }}>
-                          {formatDateTime ? formatDateTime(device.creationDate) : device.creationDate}
-                        </Typography>
-                      </Box>
-
-                      <Box sx={{ p: 2, borderRadius: '12px', bgcolor: '#F8FAFC' }}>
-                        <Typography sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
-                          UPDATED BY
-                        </Typography>
-                        <Typography sx={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
-                          {device.updatedBy}
-                        </Typography>
-                        <Typography sx={{ fontSize: '12px', color: '#64748B', mt: 0.5 }}>
-                          {formatDateTime ? formatDateTime(device.updationDate) : device.updationDate}
-                        </Typography>
+                        <Tooltip title={registeredAtText}>
+                          <Typography noWrap sx={{ fontSize: '14.5px', fontWeight: 700, color: '#0F172A', mt: 0.5 }}>
+                            {registeredAtText}
+                          </Typography>
+                        </Tooltip>
                       </Box>
                     </Box>
 
@@ -536,7 +502,7 @@ const Page = () => {
                     >
                       <Box sx={{ minWidth: 0 }}>
                         <Typography sx={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
-                          DEVICE ID
+                          HASHED DEVICE ID
                         </Typography>
                         <Typography
                           sx={{

@@ -183,7 +183,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         method: 'POST',
         url: '/device-management-service/api/user/register',
         data: {
-          userId: loginResponse.data.userDTO.userId,
+          // userId: loginResponse.data.userDTO.userId,
           deviceId: localStorage.getItem('deviceId'),
           createdBy: loginResponse.data.userDTO.username,
           osVersion: getBrowserInfo().version,
@@ -197,7 +197,11 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         }
       })
       .then((res: AxiosResponse) => {
-        toast.success(res?.data?.message || 'Device registered successfully.')
+        if (res.data.message.includes('Device Active Successfully')) {
+          toast.success('Device registered successfully.')
+        } else {
+          toast.success(res?.data?.message || 'Device registered successfully.')
+        }
       })
       .catch((err: AxiosErrorResponse) => {
         // @ts-ignore
@@ -211,7 +215,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       setLoading(true)
       setError('')
-      setInvalidOTPAttemptsLeft((value) => value - 1)
+      setInvalidOTPAttemptsLeft(value => value - 1)
       const headers = errorPayload?.response?.headers
       const challengeId = headers?.['x-2fa-challenge-id']
       const verificationToken = headers?.['x-2fa-verification-token']
@@ -260,7 +264,6 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false)
         setAttemptsLeft(otpConfig.MAX_OTP_RESEND_ATTEMPTS)
         if (resolver) {
-
           resolver.reject(err)
         }
         setError(err?.response?.data?.message || 'Request Failed. Please try again.')
@@ -278,7 +281,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
 
   //   const handleResendOTP = async () => {
   //     setAttemptsLeft(value => {
-  //       
+  //
   //       return value - 1
   //     })
   //     if (attemptsLeft !== 0) {
@@ -289,7 +292,7 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
   //         params: pendingRequest.params
   //       })
 
-  //       
+  //
   //     }
   //   }
 
@@ -315,7 +318,6 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         setOtps(Array(OTP_LENGTH).fill(''))
-
       } catch (err: any) {
         if (err.response && err.response.headers) {
           setErrorPayload(err)
@@ -356,7 +358,11 @@ export const OtpProvider = ({ children }: { children: React.ReactNode }) => {
         <DialogContent sx={{ p: 0 }}>
           <Box sx={otpStyles.rightPanel}>
             <Box sx={otpStyles.rightLogo}>
-              <img src='/images/pages/alhabib.png' alt={themeConfig.templateName} style={{ width: 185, height: 'auto' }} />
+              <img
+                src='/images/pages/alhabib.png'
+                alt={themeConfig.templateName}
+                style={{ width: 185, height: 'auto' }}
+              />
             </Box>
 
             <Typography sx={[otpStyles.otpDescription, { margin: 0 }]}>

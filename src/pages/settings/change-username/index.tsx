@@ -57,7 +57,7 @@ const ChangeUsername = () => {
 
     try {
       await UserServices.changeUsername({
-        userId: auth.user?.userId,
+        // userId: auth.user?.userId,
         username,
         updatedBy: auth.user?.username
       })

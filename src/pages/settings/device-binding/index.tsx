@@ -50,7 +50,7 @@ const Page = () => {
     if (!userId) return
     try {
       setLoading(true)
-      await getAllDeviceBinding(userId)
+      await getAllDeviceBinding('123')
     } catch (error) {
       console.error('Failed to fetch trusted devices:', error)
     } finally {
@@ -89,7 +89,7 @@ const Page = () => {
     try {
       setActionLoadingId(device.id)
       let data = {
-        userId: device?.userId,
+        // userId: device?.userId,
         id: device?.id
       }
       updateDeviceBinding(data)
@@ -319,8 +319,10 @@ const Page = () => {
                     }}
                   >
                     <Box sx={detailItemStyle}>
-                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>ID</Typography>
-                      <Typography sx={{ fontSize: '15px', fontWeight: 700, color: '#0D2147' }}>#{device.id}</Typography>
+                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>Username</Typography>
+                      <Typography sx={{ fontSize: '15px', fontWeight: 700, color: '#0D2147' }}>
+                        {device.createdBy}
+                      </Typography>
                     </Box>
 
                     {enterpriseRole !== 'Administrator' && (
@@ -352,28 +354,16 @@ const Page = () => {
                     }}
                   >
                     <Box sx={detailItemStyle}>
-                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>Created By</Typography>
-                      <Typography sx={{ fontSize: '14px', fontWeight: 600, color: '#111827' }}>
-                        {device.createdBy}
-                      </Typography>
-                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mt: 0.5 }}>
-                        Created At:{' '}
-                        <Box component='span' sx={{ color: '#374151', fontWeight: 500 }}>
-                          {formatDateTime(device?.creationDate)}
-                        </Box>
+                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>DEVICE TYPE</Typography>
+                      <Typography sx={{ fontSize: '15px', fontWeight: 700, color: '#0D2147' }}>
+                        {device.deviceType}
                       </Typography>
                     </Box>
 
                     <Box sx={detailItemStyle}>
-                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>Updated By</Typography>
-                      <Typography sx={{ fontSize: '14px', fontWeight: 600, color: '#111827' }}>
-                        {device.updatedBy}
-                      </Typography>
-                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mt: 0.5 }}>
-                        Updated At:{' '}
-                        <Box component='span' sx={{ color: '#374151', fontWeight: 500 }}>
-                          {formatDateTime(device.updationDate)}
-                        </Box>
+                      <Typography sx={{ fontSize: '12px', color: '#6B7280', mb: 0.5 }}>DEVICE REGISTERED AT</Typography>
+                      <Typography sx={{ fontSize: '15px', fontWeight: 700, color: '#0D2147' }}>
+                        {formatDateTime(device.creationDate)}
                       </Typography>
                     </Box>
                   </Box>
