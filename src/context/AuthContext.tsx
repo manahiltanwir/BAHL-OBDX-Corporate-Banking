@@ -615,9 +615,9 @@ const defaultProvider: AuthValuesType = {
   setStatus: () => '',
   isOTPRequired: false,
   setIsOTPRequired: () => Boolean,
-  getCookie: (name: string) => Promise.resolve(),
-  removeCookie: (name: string) => Promise.resolve(),
-  setCookie: (name: string, value: any) => Promise.resolve()
+  // getCookie: (name: string) => Promise.resolve(),
+  // removeCookie: (name: string) => Promise.resolve(),
+  // setCookie: (name: string, value: any) => Promise.resolve()
 }
 
 const AuthContext = createContext(defaultProvider)
@@ -626,10 +626,38 @@ type Props = {
   children: ReactNode
 }
 
+type AuthTokens = {
+  accessToken: string | null
+  refreshToken: string | null
+}
+
+let currentTokens: AuthTokens = {
+  accessToken: null,
+  refreshToken: null
+}
+
+let externalSetTokens: ((tokens: AuthTokens) => void) | null = null
+
+export const tokenStore = {
+  getAccessToken: () => currentTokens.accessToken,
+  getRefreshToken: () => currentTokens.refreshToken,
+  setTokens: (tokens: AuthTokens) => {
+    currentTokens = {
+      accessToken: tokens.accessToken ?? null,
+      refreshToken: tokens.refreshToken ?? null
+    }
+    externalSetTokens?.(currentTokens)
+  },
+  clearTokens: () => {
+    currentTokens = { accessToken: null, refreshToken: null }
+    externalSetTokens?.(currentTokens)
+  }
+}
+
 const AuthProvider = ({ children }: Props) => {
   // Activity Handlers
   const timerRef = useRef<NodeJS.Timeout | null>(null)
-  const INACTIVITY_TIMEOUT = 5 * 60 * 1000
+  const INACTIVITY_TIMEOUT = 50 * 60 * 1000
 
   // ** States
   const [user, setUser] = useState<UserDataType | null>(defaultProvider.user)
@@ -640,13 +668,31 @@ const AuthProvider = ({ children }: Props) => {
   const [isOTPRequired, setIsOTPRequired] = useState<boolean>(defaultProvider.isOTPRequired)
   const [deviceId, setDeviceId] = useState('')
 
+  const [accessToken, setAccessToken] = useState<string | null>(null)
+  const [refreshToken, setRefreshToken] = useState<string | null>(null)
+
+  const syncTokens = useCallback((tokens: AuthTokens) => {
+    const nextAccess = tokens.accessToken ?? null
+    const nextRefresh = tokens.refreshToken ?? null
+    currentTokens = { accessToken: nextAccess, refreshToken: nextRefresh }
+    setAccessToken(nextAccess)
+    setRefreshToken(nextRefresh)
+  }, [])
+
+  useEffect(() => {
+    externalSetTokens = syncTokens
+    return () => {
+      externalSetTokens = null
+    }
+  }, [syncTokens])
+
   // ** Hooks
   const router = useRouter()
 
-  const getSecureCookieFlag = (): string => {
-    if (typeof window === 'undefined') return ''
-    return '; Secure'
-  }
+  // const getSecureCookieFlag = (): string => {
+  //   if (typeof window === 'undefined') return ''
+  //   return '; Secure'
+  // }
 
   useEffect(() => {
     let existingUUID = localStorage.getItem('deviceId')
@@ -676,17 +722,27 @@ const AuthProvider = ({ children }: Props) => {
         window.localStorage.removeItem('userData')
       }
 
-      const accessToken = getCookie(authConfig.storageTokenKeyName)
-      const refreshToken = getCookie(authConfig.refreshTokenKeyName)
+      // const accessToken = getCookie(authConfig.storageTokenKeyName)
+      // const refreshToken = getCookie(authConfig.refreshTokenKeyName)
+
+      // if (!accessToken && !refreshToken) {
+      //   setUser(null)
+      //   setIsInitialized(false)
+      //   if (typeof window !== 'undefined') {
+      //     window.localStorage.removeItem('userData')
+      //   }
+      //   removeCookie(authConfig.storageTokenKeyName)
+      //   removeCookie(authConfig.refreshTokenKeyName)
+      //   router.push('/login')
+      // }
 
       if (!accessToken && !refreshToken) {
         setUser(null)
         setIsInitialized(false)
+        syncTokens({ accessToken: null, refreshToken: null })
         if (typeof window !== 'undefined') {
           window.localStorage.removeItem('userData')
         }
-        removeCookie(authConfig.storageTokenKeyName)
-        removeCookie(authConfig.refreshTokenKeyName)
         router.push('/login')
       }
 
@@ -698,27 +754,40 @@ const AuthProvider = ({ children }: Props) => {
 
   // Activity
 
+  // const handleLogout = () => {
+  //   setUser(null)
+  //   setIsInitialized(false)
+  //   const refreshToken = getCookie('refreshToken')
+  //   AuthServices.logout(refreshToken)
+  //     .then(() => {
+  //       if (typeof window !== 'undefined') {
+  //         window.localStorage.removeItem('userData')
+  //       }
+  //       removeCookie(authConfig.storageTokenKeyName)
+  //       removeCookie(authConfig.refreshTokenKeyName)
+  //       router.push('/login')
+  //     })
+  //     .catch(() => {
+  //       if (typeof window !== 'undefined') {
+  //         window.localStorage.removeItem('userData')
+  //       }
+  //       removeCookie(authConfig.storageTokenKeyName)
+  //       removeCookie(authConfig.refreshTokenKeyName)
+  //       router.push('/login')
+  //     })
+  // }
+
   const handleLogout = () => {
     setUser(null)
     setIsInitialized(false)
-    const refreshToken = getCookie('refreshToken')
-    AuthServices.logout(refreshToken)
-      .then(() => {
-        if (typeof window !== 'undefined') {
-          window.localStorage.removeItem('userData')
-        }
-        removeCookie(authConfig.storageTokenKeyName)
-        removeCookie(authConfig.refreshTokenKeyName)
-        router.push('/login')
-      })
-      .catch(() => {
-        if (typeof window !== 'undefined') {
-          window.localStorage.removeItem('userData')
-        }
-        removeCookie(authConfig.storageTokenKeyName)
-        removeCookie(authConfig.refreshTokenKeyName)
-        router.push('/login')
-      })
+    const currentRefreshToken = refreshToken
+    AuthServices.logout(currentRefreshToken).finally(() => {
+      syncTokens({ accessToken: null, refreshToken: null })
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('userData')
+      }
+      router.push('/login')
+    })
   }
 
   // Activity
@@ -864,7 +933,8 @@ const AuthProvider = ({ children }: Props) => {
     errorCallback?: ErrCallbackType
   ) => {
     setStatus('pending')
-    setCookie(authConfig.storageTokenKeyName, token)
+    // setCookie(authConfig.storageTokenKeyName, token)
+    syncTokens({ accessToken: token, refreshToken })
     try {
       const { data: response } = await AuthServices.forceChangePassword(body)
       saveLogin({
@@ -882,7 +952,8 @@ const AuthProvider = ({ children }: Props) => {
       setStatus('success')
     } catch (error: any) {
       // Change failed — user still isn't logged in, drop the temp token.
-      removeCookie(authConfig.storageTokenKeyName)
+      // removeCookie(authConfig.storageTokenKeyName)
+      syncTokens({ accessToken: null, refreshToken: null })
       setStatus('error')
       toast.error(error?.response?.data?.message || 'Failed to change password')
       if (errorCallback) errorCallback(error?.response?.data)
@@ -920,10 +991,15 @@ const AuthProvider = ({ children }: Props) => {
           role: response?.data?.employees?.role
         }
         saveLogin({
-          accessToken: getCookie('accessToken') || '',
-          refreshToken: getCookie('refreshToken') || '',
+          accessToken: accessToken || '',
+          refreshToken: refreshToken || '',
           user: data
         })
+        // saveLogin({
+        //   accessToken: getCookie('accessToken') || '',
+        //   refreshToken: getCookie('refreshToken') || '',
+        //   user: data
+        // })
         router.push('/channels')
         setStatus('success')
       })
@@ -980,48 +1056,53 @@ const AuthProvider = ({ children }: Props) => {
     setActiveStep(0)
   }
 
-  function setCookie(name: string, value: any) {
-    // 1. Encode BOTH the name and the value to keep characters safe for browser storage
-    let cookieString = encodeURIComponent(name) + '='
+  // function setCookie(name: string, value: any) {
+  //   // 1. Encode BOTH the name and the value to keep characters safe for browser storage
+  //   let cookieString = encodeURIComponent(name) + '='
 
-    if (name === 'accessToken' || name === 'refreshToken') {
-      cookieString += encodeURIComponent(value)
-    } else {
-      // Stringify objects and immediately URL-encode them so characters like '{', '}', '"', ':' are accepted by browser rules
-      const stringifiedValue = typeof value === 'string' ? value : JSON.stringify(value)
-      cookieString += encodeURIComponent(stringifiedValue)
-    }
+  //   if (name === 'accessToken' || name === 'refreshToken') {
+  //     cookieString += encodeURIComponent(value)
+  //   } else {
+  //     // Stringify objects and immediately URL-encode them so characters like '{', '}', '"', ':' are accepted by browser rules
+  //     const stringifiedValue = typeof value === 'string' ? value : JSON.stringify(value)
+  //     cookieString += encodeURIComponent(stringifiedValue)
+  //   }
 
-    cookieString += `; path=/; SameSite=Lax`
+  //   cookieString += `; path=/; SameSite=Lax${getSecureCookieFlag()}`
 
-    document.cookie = cookieString
-  }
+  //   document.cookie = cookieString
+  // }
 
-  function getCookie(name: any | null) {
-    const nameEQ = encodeURIComponent(name) + '='
-    const ca = document.cookie.split(';')
+  // function getCookie(name: any | null) {
+  //   const nameEQ = encodeURIComponent(name) + '='
+  //   const ca = document.cookie.split(';')
 
-    for (let i = 0; i < ca.length; i++) {
-      let c = ca[i].trim()
+  //   for (let i = 0; i < ca.length; i++) {
+  //     let c = ca[i].trim()
 
-      if (c.indexOf(nameEQ) === 0) {
-        // Decode the cookie value safely
-        return decodeURIComponent(c.substring(nameEQ.length, c.length))
-      }
-    }
-    return null
-  }
+  //     if (c.indexOf(nameEQ) === 0) {
+  //       // Decode the cookie value safely
+  //       return decodeURIComponent(c.substring(nameEQ.length, c.length))
+  //     }
+  //   }
+  //   return null
+  // }
 
-  function removeCookie(name: string) {
-    document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax`
-  }
+  // function removeCookie(name: string) {
+  //   document.cookie = `${encodeURIComponent(name)}=; max-age=0; path=/; SameSite=Lax${getSecureCookieFlag()}`
+  // }
 
   const saveLogin = (
     { accessToken, refreshToken, user }: { accessToken: string; refreshToken: string; user: any },
     shouldRedirect = true
   ) => {
-    setCookie(authConfig.storageTokenKeyName, accessToken)
-    setCookie(authConfig.refreshTokenKeyName, refreshToken)
+    // setCookie(authConfig.storageTokenKeyName, accessToken)
+    // setCookie(authConfig.refreshTokenKeyName, refreshToken)
+
+    syncTokens({
+      accessToken: accessToken || null,
+      refreshToken: refreshToken || null
+    })
 
     let userObject = user
     if (typeof user === 'string') {
@@ -1066,9 +1147,12 @@ const AuthProvider = ({ children }: Props) => {
     setStatus,
     isOTPRequired,
     setIsOTPRequired,
-    getCookie,
-    removeCookie,
-    setCookie
+    // getCookie,
+    // removeCookie,
+    // setCookie,
+    accessToken,
+    refreshToken,
+    setTokens: syncTokens
   }
 
   return <AuthContext.Provider value={values}>{children}</AuthContext.Provider>

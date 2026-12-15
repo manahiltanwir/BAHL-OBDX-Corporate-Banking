@@ -74,9 +74,9 @@ export type AuthValuesType = {
   handleBack: () => void
   handleNext: () => void
   handleReset: () => void
-  getCookie: (name: any | null) => void
-  removeCookie: (name: string) => void
-  setCookie: (name: string, value: any) => void
+  // getCookie: (name: any | null) => void
+  // removeCookie: (name: string) => void
+  // setCookie: (name: string, value: any) => void
 
   // API status
   status: 'idle' | 'pending' | 'success' | 'error'

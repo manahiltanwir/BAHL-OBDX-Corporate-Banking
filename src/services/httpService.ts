@@ -4,43 +4,7 @@ import axios from 'axios'
 import authConfig from 'src/configs/auth'
 import { triggerGlobalOtpVerification } from 'src/context/OtpContext'
 import { triggerGlobalApprovalRequired } from 'src/context/ApprovalRequiredContext'
-
-function getCookie(name: any): any | null {
-  const nameEQ = encodeURIComponent(name) + '='
-  const ca = document.cookie.split(';')
-
-  for (let i = 0; i < ca.length; i++) {
-    let c = ca[i].trim()
-
-    // Check if this cookie string starts with the name we want
-    if (c.indexOf(nameEQ) === 0) {
-      // Decode and return the cookie value
-      return decodeURIComponent(c.substring(nameEQ.length, c.length))
-    }
-  }
-  return null
-}
-
-const getSecureCookieFlag = (): string => {
-  if (typeof window === 'undefined') return ''
-  return '; Secure'
-}
-
-function setCookie(name: string, value: any) {
-  let cookieString
-  if (name == 'accessToken' || name == 'refreshToken') {
-    cookieString = encodeURIComponent(name) + '=' + encodeURIComponent(value)
-  } else {
-    cookieString = name + '=' + JSON.stringify(value)
-  }
-  cookieString += `; path=/; SameSite=Lax`
-
-  document.cookie = cookieString
-}
-
-function removeCookie(name: string) {
-  document.cookie = encodeURIComponent(name) + '=; max-age=0; path=/; SameSite=Lax'
-}
+import { tokenStore } from 'src/context/AuthContext'
 
 const instance = axios.create({
   baseURL: 'http://10.90.92.89:49500', // INTERNAL
@@ -54,7 +18,7 @@ const instance = axios.create({
 
 // Add a request interceptor
 instance.interceptors.request.use(function (config: any) {
-  const storedToken = getCookie(authConfig.storageTokenKeyName)!
+  const storedToken = tokenStore.getAccessToken()
 
   config.headers = {
     ...config.headers,
@@ -62,13 +26,6 @@ instance.interceptors.request.use(function (config: any) {
   }
 
   return config
-
-  // return {
-  //   ...config,
-  //   headers: {
-  //     authorization: storedToken ? `Bearer ${storedToken}` : null,
-  //   }
-  // }
 })
 
 instance.interceptors.response.use(
@@ -111,19 +68,20 @@ instance.interceptors.response.use(
     }
 
     if (error.response && error.response.data?.error_code === 'INVALID_REQUEST' && !originalRequest._retry) {
+      debugger
       originalRequest._retry = true
 
       try {
+        const currentAccessToken = tokenStore.getAccessToken()
+        const currentRefreshToken = tokenStore.getRefreshToken()
         const refreshResponse = await axios.post(
-          `${originalRequest.baseURL}/auth-server/auth/refreshAccessToken?${authConfig.refreshTokenKeyName}=${getCookie(
-            authConfig.refreshTokenKeyName
-          )}`,
+          `${originalRequest.baseURL}/auth-server/auth/refreshAccessToken?${authConfig.refreshTokenKeyName}=${currentRefreshToken}`,
           {},
           {
             headers: {
               Accept: 'application/json',
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${getCookie(authConfig.storageTokenKeyName)}`
+              Authorization: `Bearer ${currentAccessToken}`
             }
           }
         )
@@ -131,16 +89,17 @@ instance.interceptors.response.use(
         const newAccessToken = refreshResponse.data.accessToken
         const newRefreshToken = refreshResponse.data.refreshToken
 
-        setCookie(authConfig.storageTokenKeyName, newAccessToken)
-        setCookie(authConfig.refreshTokenKeyName, newRefreshToken)
+        tokenStore.setTokens({
+          accessToken: newAccessToken,
+          refreshToken: newRefreshToken
+        })
 
         originalRequest.headers['authorization'] = `Bearer ${newAccessToken}`
 
         return instance(originalRequest)
       } catch (refreshError) {
+        tokenStore.clearTokens()
         localStorage.removeItem('userData')
-        removeCookie(authConfig.storageTokenKeyName)
-        removeCookie(authConfig.refreshTokenKeyName)
         window.location.href = '/login'
 
         return new Promise(() => {})
