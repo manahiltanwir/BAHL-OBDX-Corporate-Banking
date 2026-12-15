@@ -2,7 +2,7 @@ import React from 'react'
 import { Box, Button, Chip, Divider, Typography } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import ClearIcon from '@mui/icons-material/Clear'
-import { useAuth } from 'src/hooks/useAuth'
+// import { useAuth } from 'src/hooks/useAuth'
 import { ApprovalRequest, RequestStatus, colors, formatAmount, statusChipStyle } from '../Types'
 import { StyledInfoLabel, StyledMobileCard } from '../Styled'
 
@@ -25,17 +25,14 @@ const RequestMobileCard = ({
   onApprove,
   onReject
 }: RequestMobileCardProps) => {
-  const { user } = useAuth()
+  // const { user } = useAuth()
 
   const hasAmount = request.amount !== undefined && request.amount !== null
   const isPending = activeTab === 'pending'
   const showApprover = activeTab === 'in_progress' || activeTab === 'rejected'
   const approverLabel = activeTab === 'rejected' ? 'Rejected By' : 'Pending At'
   const isActionable = request.status === 'pending' || request.status === 'in_progress'
-  const currentUserId: string = (user as any)?.userId ?? ''
-  const isInitiator = Boolean(request.makerId) && request.makerId === currentUserId
-
-  const showActions = isActionable && canAction && !isInitiator
+  const showActions = isActionable && canAction && request.isActionable === true
 
   return (
     <StyledMobileCard onClick={() => onOpen(request.id)}>

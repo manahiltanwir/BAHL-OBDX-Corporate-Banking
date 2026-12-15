@@ -161,7 +161,8 @@ const toApprovalRequest = (item: ApprovalActivityApi): ApprovalRequest | null =>
     step: item.currentStepSequence,
     workflowId: item.workflowId ?? undefined,
     approvers,
-    payload: toPayloadEntries(item.payload)
+    payload: toPayloadEntries(item.payload),
+    isActionable: item.isActionable === true
   }
 }
 
@@ -193,9 +194,7 @@ export const useApprovalActivities = () => {
 
   const submitAction = useCallback(
     async (transactionRefNo: string, action: ApprovalActionType, remarks: string): Promise<boolean> => {
-      if (!userId) return false
-
-      const payload = { data: { transactionRefNo, checkerId: userId, action, remarks } }
+      const payload = { data: { transactionRefNo, action, remarks } }
 
       setProcessingId(transactionRefNo)
       try {
@@ -214,7 +213,7 @@ export const useApprovalActivities = () => {
         setProcessingId(null)
       }
     },
-    [dispatch, userId, fetchActivities]
+    [dispatch, fetchActivities]
   )
 
   return {

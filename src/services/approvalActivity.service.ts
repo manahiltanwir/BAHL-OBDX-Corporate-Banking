@@ -5,8 +5,8 @@ import { ApprovalActionPayload, ApprovalActivitiesParams ,ApprovalRejectPayload}
 const BASE = '/approval-workflow-rule-engine-service/api/v1/corporate/approvals'
 
 const Services = {
-  getApprovalActivities({ userId, status }: ApprovalActivitiesParams): Promise<AxiosResponse> {
-    const query = new URLSearchParams({ userId, status }).toString()
+  getApprovalActivities({status }: ApprovalActivitiesParams): Promise<AxiosResponse> {
+    const query = new URLSearchParams({status }).toString()
 
     return requests.get(`${BASE}/activities?${query}`)
   },

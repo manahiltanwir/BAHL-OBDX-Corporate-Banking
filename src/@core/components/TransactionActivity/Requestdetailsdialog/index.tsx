@@ -27,7 +27,7 @@ import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
 import LoadingButton from '@mui/lab/LoadingButton'
 import { ApprovalRequest, PayloadEntry, RequestApprover, approverActionStyle, colors, formatAmount, statusChipStyle } from '../Types'
 import { StyledInfoLabel } from '../Styled'
-import { useAuth } from 'src/hooks/useAuth'
+// import { useAuth } from 'src/hooks/useAuth'
 
 interface RequestDetailsDialogProps {
   request: ApprovalRequest | null
@@ -256,15 +256,14 @@ const RequestDetailsDialog = ({
   onApprove,
   onReject
 }: RequestDetailsDialogProps) => {
-  const { user } = useAuth()
-  const currentUserId: string = (user as any)?.userId ?? ''
+  // const { user } = useAuth()
+  // const currentUserId: string = (user as any)?.userId ?? ''
   if (!request) return null
   const hasAmount = request.amount !== undefined && request.amount !== null
   const hasApprovers = Boolean(request.approvers && request.approvers.length > 0)
   const hasPayload = Boolean(request.payload && request.payload.length > 0)
   const isActionable = request.status === 'pending' || request.status === 'in_progress'
-  const isInitiator = Boolean(request.makerId) && request.makerId === currentUserId
-  const showActions = isActionable && canAction && !isInitiator
+  const showActions = isActionable && canAction && request.isActionable === true
 
   return (
     <Dialog open={Boolean(request)} onClose={onClose} fullWidth maxWidth='md' fullScreen={isMobile}>

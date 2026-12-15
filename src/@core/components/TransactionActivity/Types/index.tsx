@@ -56,6 +56,7 @@ export interface ApprovalRequest {
   workflowId?: number
   approvers?: RequestApprover[]
   payload?: PayloadEntry[]
+  isActionable?: boolean
 }
 
 export const statusChipStyle: Record<RequestStatus, { label: string; bg: string }> = {

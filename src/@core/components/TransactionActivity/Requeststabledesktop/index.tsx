@@ -5,7 +5,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import ClearIcon from '@mui/icons-material/Clear'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import ResultsTable, { ResultsTableColumn } from 'src/@core/components/Resultstable'
-import { useAuth } from 'src/hooks/useAuth'
+// import { useAuth } from 'src/hooks/useAuth'
 import { ApprovalRequest, RequestStatus, formatAmount } from '../Types'
 
 interface RequestsTableDesktopProps {
@@ -30,9 +30,9 @@ const RequestsTableDesktop = ({
   onReject
 }: RequestsTableDesktopProps) => {
   const theme = useTheme()
-  const { user } = useAuth()
+  // const { user } = useAuth()
 
-  const currentUserId: string = (user as any)?.userId ?? ''
+  // const currentUserId: string = (user as any)?.userId ?? ''
 
   const showApprover = activeTab === 'in_progress' || activeTab === 'rejected'
   const approverLabel = activeTab === 'rejected' ? 'Rejected By' : 'Pending At'
@@ -81,9 +81,7 @@ const RequestsTableDesktop = ({
       headerColor={theme.palette.primary.main}
       renderRow={request => {
         const isActionable = request.status === 'pending' || request.status === 'in_progress'
-        const isInitiator = Boolean(request.makerId) && request.makerId === currentUserId
-        const showActions = isActionable && canAction && !isInitiator
-
+        const showActions = isActionable && canAction && request.isActionable === true
         return (
           <>
             <Typography variant='body2' sx={{ fontWeight: 600 }}>

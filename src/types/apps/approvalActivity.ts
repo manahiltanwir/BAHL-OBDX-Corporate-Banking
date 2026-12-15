@@ -8,14 +8,12 @@ export interface ApprovalActivitiesParams {
 
 export interface ApprovalActionPayload {
   transactionRefNo: string
-  checkerId: string
   action: ApprovalActionType
   remarks: string
 }
 
 export interface ApprovalRejectPayload {
   transactionRefNo: string
-  checkerId: string
   action: ApprovalActionType
   remarks: string
 }
@@ -62,4 +60,5 @@ export interface ApprovalActivityApi {
   details?: string | null
   amount?: number | null
   currency?: string | null
+  isActionable?: boolean
 }
