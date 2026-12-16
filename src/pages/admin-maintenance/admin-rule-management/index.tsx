@@ -9,7 +9,6 @@ import AdminRuleTable from 'src/@core/components/admin-rule-management/AdminRule
 import { ADMIN_RULE_ROUTES } from 'src/@core/components/admin-rule-management/types'
 import { AdminRuleApiRecord } from 'src/types/apps/ruleManagement'
 import { useAdminRuleList, useAdminRuleDelete } from 'src/@core/hooks/apps/useAdminRuleManagement'
-import { useAuth } from 'src/hooks/useAuth'
 
 const StyledSearchCard = styled(Card)(({ theme }) => ({
     padding: theme.spacing(3.75),
@@ -18,8 +17,6 @@ const StyledSearchCard = styled(Card)(({ theme }) => ({
 }))
 
 const Page = () => {
-    const auth = useAuth()
-    const userId = auth?.user?.userId
     const { deleteRule } = useAdminRuleDelete()
 
     const [ruleIdInput, setRuleIdInput] = useState('')
@@ -45,12 +42,9 @@ const Page = () => {
     }, [rules, appliedSearch])
 
     const handleSearch = async () => {
-        if (!userId) return
-
         setAppliedSearch(ruleIdInput)
         setHasSearched(true)
-
-        await fetchRules(userId)
+        await fetchRules('')
     }
 
     const handleClear = () => {
