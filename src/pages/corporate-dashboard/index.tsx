@@ -2,43 +2,26 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useDashboard } from 'src/@core/hooks/apps/useDashboard'
 import { Grid } from '@mui/material'
 import CasaAccountCarousel from 'src/@core/components/apps/corporate-dashboard/components/CasaAccountCarousel'
-import RecentTransactions, { Transaction } from 'src/@core/components/apps/corporate-dashboard/components/RecentTransactions'
+import RecentTransactions from 'src/@core/components/apps/corporate-dashboard/components/RecentTransactions'
 import CasaAccountsTable from 'src/@core/components/apps/corporate-dashboard/components/CasaAccountsTable'
 import { useAuth } from 'src/hooks/useAuth'
 import { useRouter } from 'next/router'
 import ApprovalRequests from 'src/@core/components/TransactionActivity/ApprovalRequests'
 import { useRecentTransactions } from 'src/@core/hooks/apps/useRecentTransactions'
 
-// const myData: Transaction[] = [
-//   { name: 'Vendor Payment', amount: 500000, status: 'Success', time: 'Today, 11:42 AM' },
-//   { name: 'Salary Transfer', amount: 250000, status: 'Pending', time: 'Today, 9:15 AM' },
-//   { name: 'Utility Bill Payment', amount: 75000, status: 'Success', time: 'Yesterday, 6:03 PM' },
-//   { name: 'Bulk Payment Processing', amount: 850000, status: 'Success', time: 'Yesterday, 3:45 PM' },
-//   { name: 'Vendor Payment', amount: 500000, status: 'Success', time: 'Today, 11:42 AM' },
-//   { name: 'Salary Transfer', amount: 250000, status: 'Pending', time: 'Today, 9:15 AM' },
-//   { name: 'Utility Bill Payment', amount: 75000, status: 'Success', time: 'Yesterday, 6:03 PM' },
-//   { name: 'Bulk Payment Processing', amount: 850000, status: 'Success', time: 'Yesterday, 3:45 PM' },
-//   { name: 'Tax Payment', amount: 180000, status: 'Pending', time: 'Monday, 12:10 PM' }
-// ]
-
 const Page = () => {
   const { getAll, store } = useDashboard(null)
-
   const { push } = useRouter()
   const { transactions, isLoading, status, error, fetchRecentTransactions } = useRecentTransactions()
-
   const { user } = useAuth()
-  const userId = user?.userId
-
   const hasApprovalAccess =
     Array.isArray(user?.userProfile?.authorizedUIComponents) &&
     user.userProfile.authorizedUIComponents.some((ele: any) => ele?.component === 'approval-screen-page')
 
   useEffect(() => {
-    if (userId) getAll(userId)
-  }, [userId])
+       getAll('')
+  }, [])
 
-  // User ke accounts (duplicate hata kar). `store` wahi hai jo useDashboard se mil raha hai
 const accountOptions = useMemo(() => {
   const seen = new Set<string>()
 
@@ -57,7 +40,6 @@ const accountOptions = useMemo(() => {
 
 const [selectedAccount, setSelectedAccount] = useState('')
 
-// Accounts aate hi pehla account select ho jaye
 useEffect(() => {
   if (selectedAccount) fetchRecentTransactions(selectedAccount).catch(() => undefined)
 }, [selectedAccount])

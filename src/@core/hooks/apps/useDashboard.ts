@@ -96,7 +96,7 @@ export const useDashboard = (serviceId: string | null) => {
   }
 
   const getAll = async (userId: string) => {
-    dispatch(fetchAllAction(userId))
+    dispatch(fetchAllAction(''))
   }
 
   const addDashboard = async (data: DashboardForm) => {
