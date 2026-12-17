@@ -209,39 +209,47 @@ const navigation = (): VerticalNavItemsType => {
       : []),
 
     // ==================== PAYMENTS ====================
-    ...(ability?.can('itsHaveAccess', 'international-payments')
+    ...(ability?.can('itsHaveAccess', 'international-payments') ||
+      ability?.can('itsHaveAccess', 'domestic-payments')
       ? [
         {
           title: 'Payments',
           icon: BankTransfer,
           children: [
-            {
-              title: 'International Payment',
-              icon: Earth,
-              children: [
+            // International Payment
+            ...(ability?.can('itsHaveAccess', 'international-payments')
+              ? [
                 {
-                  title: 'Single Payment',
-                  icon: CurrencyUsd,
-                  path: '/Corporate-InnerPages/International-Payments/single-payment',
-                  action: 'itsHaveAccess',
-                  subject: 'international-payments-single-payment-page'
-                },
-                {
-                  title: 'Bulk Payment',
-                  icon: CashMultiple,
-                  path: '/Corporate-InnerPages/International-Payments/bulk-payment',
-                  action: 'itsHaveAccess',
-                  subject: 'international-payments-bulk-payment-page'
-                },
-                {
-                  title: 'Payment Inquiry',
-                  icon: Magnify,
-                  path: '/Corporate-InnerPages/International-Payments/inquiry',
-                  action: 'itsHaveAccess',
-                  subject: 'international-payments-payments-inquiry-page'
+                  title: 'International Payment',
+                  icon: Earth,
+                  children: [
+                    {
+                      title: 'Single Payment',
+                      icon: CurrencyUsd,
+                      path: '/Corporate-InnerPages/International-Payments/single-payment',
+                      action: 'itsHaveAccess',
+                      subject: 'international-payments-single-payment-page'
+                    },
+                    {
+                      title: 'Bulk Payment',
+                      icon: CashMultiple,
+                      path: '/Corporate-InnerPages/International-Payments/bulk-payment',
+                      action: 'itsHaveAccess',
+                      subject: 'international-payments-bulk-payment-page'
+                    },
+                    {
+                      title: 'Payment Inquiry',
+                      icon: Magnify,
+                      path: '/Corporate-InnerPages/International-Payments/inquiry',
+                      action: 'itsHaveAccess',
+                      subject: 'international-payments-payments-inquiry-page'
+                    }
+                  ]
                 }
               ]
-            },
+              : []),
+
+            // Domestic Payment
             ...(ability?.can('itsHaveAccess', 'domestic-payments')
               ? [
                 {
@@ -263,7 +271,6 @@ const navigation = (): VerticalNavItemsType => {
         }
       ]
       : []),
-
     // ==================== Beni Management ====================
     ...(ability?.can('itsHaveAccess', 'beneficiary-management')
       ? [

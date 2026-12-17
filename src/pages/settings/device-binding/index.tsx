@@ -47,7 +47,7 @@ const Page = () => {
   } = useAuth()
 
   const fetchDevicesList = async () => {
-    if (!userId) return
+    // if (!userId) return
     try {
       setLoading(true)
       await getAllDeviceBinding('123')
@@ -59,10 +59,10 @@ const Page = () => {
   }
 
   useEffect(() => {
-    if (userId) {
+    // if (userId) {
       fetchDevicesList()
-    }
-  }, [userId])
+    // }
+  }, [])
 
   const handleTrustDevice = async (device: IDeviceBinding) => {
     try {
