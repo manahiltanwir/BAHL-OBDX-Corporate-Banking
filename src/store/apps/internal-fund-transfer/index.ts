@@ -14,7 +14,7 @@ interface InitialState {
   accounts: TransferFromAccount[]
   review: ReviewState | null
   confirmation: InternalTransferResponse | null
-  status: 'pending' | 'error' | 'success' | 'idle'
+  status: 'pending' | 'error' | 'success' | 'idle' | 'pending_approval'
 }
 
 const initialState: InitialState = {
@@ -24,12 +24,12 @@ const initialState: InitialState = {
   status: 'idle'
 }
 
-const ApiError = (error: any, dispatch: AppDispatch, rejectWithValue:
-(reason: string) => any) => {
+const ApiError = (error: any, dispatch: AppDispatch, rejectWithValue: (reason: string) => any) => {
   dispatch(InternalFundTransferSlice.actions.handleStatus('error'))
-  toast.error(error?.response ? error.response.data.message :
-'Something Went Wrong')
-  return rejectWithValue(error.response?.data?.message || 'Something Went Wrong') }
+  toast.error(error?.response ? error.response.data.message : 'Something Went Wrong')
+
+  return rejectWithValue(error.response?.data?.message || 'Something Went Wrong')
+}
 
 const createAppAsyncThunk = createAsyncThunk.withTypes<{
   state: RootState
@@ -43,6 +43,7 @@ export const fetchTransferFromAccountsAction = createAppAsyncThunk(
     try {
       const response = await DashboardService.getAll(username)
       dispatch(InternalFundTransferSlice.actions.handleStatus('success'))
+
       return (response.data?.data ?? response.data) as TransferFromAccount[]
     } catch (error: any) {
       return ApiError(error, dispatch, rejectWithValue)
@@ -50,7 +51,7 @@ export const fetchTransferFromAccountsAction = createAppAsyncThunk(
   }
 )
 
-// Review click par: sirf title fetch (new aur existing dono tabs ke liye) 
+// Review click par: sirf title fetch (new aur existing dono tabs ke liye)
 export const fetchTitleAction = createAppAsyncThunk(
   'internalFundTransfer/fetchTitle',
   async ({ data }: { data: TransferDraft }, { dispatch, rejectWithValue }) => {
@@ -58,8 +59,7 @@ export const fetchTitleAction = createAppAsyncThunk(
     try {
       const res = await InternalFundTransfer.fetchTitle({
         toAccount: data.toAccount,
-        amount: '0.00',
-        titleType: '1LINK-ACCOUNTNUMBER'
+        amount: '0.00'
       })
       const title = (res.data?.data ?? res.data) as TitleFetchResponse
 
@@ -68,6 +68,7 @@ export const fetchTitleAction = createAppAsyncThunk(
       }
 
       dispatch(InternalFundTransferSlice.actions.handleStatus('success'))
+
       return { draft: data, toAccountName: title.accountTitle } as ReviewState
     } catch (error: any) {
       return ApiError(error, dispatch, rejectWithValue)
@@ -75,7 +76,7 @@ export const fetchTitleAction = createAppAsyncThunk(
   }
 )
 
-// Confirm click par: existing beneficiary => /internal-transfer-bene, warna /internal-transfer-instant 
+// Confirm click par: existing beneficiary => /internal-transfer-bene, warna /internal-transfer-instant
 export const confirmInternalTransferAction = createAppAsyncThunk(
   'internalFundTransfer/confirmTransfer',
   async ({ data }: { data: ReviewState }, { dispatch, rejectWithValue }) => {
@@ -88,9 +89,11 @@ export const confirmInternalTransferAction = createAppAsyncThunk(
         toAccount: draft.toAccount,
         toAccountName,
         currency: draft.currency,
+        transactionCurrency: draft.currencyCode || '123', // account se na mile to 123
         amount: draft.amount,
         purpose: draft.purpose,
-        purposeCode: draft.purposeCode
+        // purposeCode: draft.purposeCode 
+        purposeCode: "916" //need to implement of api for purpose 
       }
 
       let res
@@ -111,20 +114,26 @@ export const confirmInternalTransferAction = createAppAsyncThunk(
 
       const response = (res.data?.data ?? res.data) as InternalTransferResponse
 
+      // API fail hone par bhi body mein status FAILURE aata hai, to yahin error throw karo
+      if (response?.status === 'FAILURE') {
+        throw { response: { data: { message: response.message || 'Transaction Failed' } } }
+      }
+
       // Check if transaction requires approval
       if (response?.status === 'PENDING_APPROVAL') {
-        dispatch(InternalFundTransferSlice.actions.handleStatus('pending_approval')) // or keep 'idle'
+        dispatch(InternalFundTransferSlice.actions.handleStatus('pending_approval'))
+
         return response
       }
 
       dispatch(InternalFundTransferSlice.actions.handleStatus('success'))
+
       return response
     } catch (error: any) {
       return ApiError(error, dispatch, rejectWithValue)
     }
   }
 )
-
 
 export const InternalFundTransferSlice = createSlice({
   name: 'internalFundTransfer',
@@ -145,15 +154,13 @@ export const InternalFundTransferSlice = createSlice({
     }
   },
   extraReducers: builder => {
-    builder.addCase(fetchTransferFromAccountsAction.fulfilled, (state,
-action) => {
+    builder.addCase(fetchTransferFromAccountsAction.fulfilled, (state, action) => {
       state.accounts = Array.isArray(action.payload) ? action.payload : []
     })
     builder.addCase(fetchTitleAction.fulfilled, (state, action) => {
       state.review = action.payload as ReviewState
     })
-    builder.addCase(confirmInternalTransferAction.fulfilled, (state,
-action) => {
+    builder.addCase(confirmInternalTransferAction.fulfilled, (state, action) => {
       state.confirmation = action.payload as InternalTransferResponse
     })
   }

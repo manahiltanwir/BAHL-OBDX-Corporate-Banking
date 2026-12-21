@@ -7,6 +7,7 @@ export interface TransferFromAccount {
   createdDate: string
   partyId: string
   currency: string
+  currencyCode: string
 }
 
 export interface FundTransferForm {
@@ -24,7 +25,6 @@ export interface FundTransferForm {
 export interface TitleFetchPayload {
   toAccount: string
   amount: string
-  titleType: string
 }
 
 export interface TitleFetchResponse {
@@ -52,6 +52,7 @@ export interface InternalTransferResponse {
   paymentId: string
   referenceNo: string
   status: string
+  message?: string
 }
 
 // Page se thunk ko jane wala data
@@ -99,6 +100,7 @@ export interface TransferDraft {
   fromAccount: string
   toAccount: string
   currency: string
+  currencyCode: string
   amount: number
   isBeneExists: 'Y' | 'N'
   purpose: string
@@ -112,6 +114,7 @@ interface TransferPayloadBase {
   toAccount: string
   toAccountName: string
   currency: string
+  transactionCurrency: string
   amount: number
   purpose: string
   purposeCode: string

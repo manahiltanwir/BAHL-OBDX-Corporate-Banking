@@ -47,7 +47,9 @@ const emptyBeneficiaryFields = {
 }
 
 const currencyOptions = [
-  { value: 'usd', label: 'USD' }
+  { value: 'usd', label: 'USD' },
+  { value: 'pkr', label: 'PKR' },
+  
 ]
 
 const StyledFormCard = styled(Card)(({ theme }) => ({
@@ -212,6 +214,7 @@ const Page = () => {
         fromAccount: form.transferFrom,
         toAccount: form.beneficiaryAccountNumber,
         currency: form.currency.toUpperCase(),
+        currencyCode: selectedTransferFromAccount?.currencyCode ?? '', // selected account se
         amount: Number(form.amount),
         isBeneExists: isExisting ? 'Y' : 'N',
         purpose: purpose?.label ?? '',
@@ -524,24 +527,23 @@ const Page = () => {
       <Grid item xs={12}>
         <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end' }}>
           <LoadingButton
-  variant='outlined'
-  sx={{ borderColor: 'divider', color: 'text.primary' }}
-  onClick={handleCancel}
->
-  Cancel
-</LoadingButton>
+            variant='outlined'
+            sx={{ borderColor: 'divider', color: 'text.primary' }}
+            onClick={handleCancel}
+          >
+            Cancel
+          </LoadingButton>
 
-<LoadingButton
-  variant='contained'
-  loadingPosition='start'
-  loading={submitting}
-  disabled={!isFormValid()}
-  startIcon={<SendIcon fontSize='small' />}
-  onClick={handleReview}
->
-  Review Transfer
-</LoadingButton>
-
+          <LoadingButton
+            variant='contained'
+            loadingPosition='start'
+            loading={submitting}
+            disabled={!isFormValid()}
+            startIcon={<SendIcon fontSize='small' />}
+            onClick={handleReview}
+          >
+            Review Transfer
+          </LoadingButton>
         </Box>
       </Grid>
     </Grid>

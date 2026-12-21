@@ -4,15 +4,15 @@ import { CreateBeneficiaryPayload } from 'src/types/apps/beneficiary'
 
 const Services = {
   getBeneficiaries(userId: string): Promise<AxiosResponse> {
-    return requests.get(`/internal-transfer/beneficiary/userid/${userId}`)
+    return requests.get(`/internal-transfer/api/beneficiary/user`)
   },
 
   createBeneficiary(body: CreateBeneficiaryPayload): Promise<AxiosResponse> {
-    return requests.post(`/internal-transfer/beneficiary`, body)
+    return requests.post(`/internal-transfer/api/beneficiary`, body)
   },
 
   deleteBeneficiary(id: number): Promise<AxiosResponse> {
-    return requests.delete(`/internal-transfer/beneficiary/${id}`)
+    return requests.delete(`/internal-transfer/api/beneficiary/${id}`)
   }
 }
 

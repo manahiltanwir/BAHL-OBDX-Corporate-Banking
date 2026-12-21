@@ -50,8 +50,7 @@ export const fetchBeneficiaryTitleAction = createAppAsyncThunk(
     try {
       const res = await InternalFundTransfer.fetchTitle({
         toAccount: data.accountNumber,
-        amount: '0.00',
-        titleType: '1LINK-ACCOUNTNUMBER'
+        amount: '0.00'
       })
       const title = (res.data?.data ?? res.data) as TitleFetchResponse
 
