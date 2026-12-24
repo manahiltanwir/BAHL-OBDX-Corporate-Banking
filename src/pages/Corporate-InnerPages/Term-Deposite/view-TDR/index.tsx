@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from 'react'
 import { styled, useTheme, alpha } from '@mui/material/styles'
-import {Box, Card, Chip, CircularProgress, Dialog, DialogContent, Divider, Grid, IconButton, Table, TableBody, TableCell, TableContainer,
+import {
+    Box,
+    Card,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogContent,
+    Divider,
+    Grid,
+    IconButton,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
     TableHead,
     TableRow,
     Typography
@@ -18,11 +31,9 @@ import { useAuth } from 'src/hooks/useAuth'
 import { useTermDeposit } from 'src/@core/hooks/apps/useTermDeposit'
 import { TermDepositAccount } from 'src/types/apps/termDeposit'
 
-// ---------- Helpers ----------
 const formatAmount = (currency: string, amount: number) =>
     `${currency} ${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// API ki date UTC midnight hoti hai, is liye UTC me format karte hain taake din na badle
 const formatDate = (date?: string) => {
     if (!date) return '-'
 
@@ -41,7 +52,6 @@ const formatTenor = (years?: number, months?: number, days?: number) => {
     return parts.length ? parts.join(' ') : '-'
 }
 
-// Estimate: principal x rate x din / 365 (bank ka formula/field aaye to sirf yeh function badlega)
 const getEstimatedProfit = (deposit: Pick<TermDepositAccount, 'principalAmount' | 'interestRate' | 'depositDate' | 'maturityDate'>) => {
     const days = Math.max(
         Math.round((new Date(deposit.maturityDate).getTime() - new Date(deposit.depositDate).getTime()) / 86400000),
@@ -56,7 +66,6 @@ const getStatusChip = (status: string): { label: string; color: 'primary' | 'def
     color: String(status).toUpperCase() === 'ACTIVE' ? 'primary' : 'default'
 })
 
-// ---------- Styled (theme-driven) ----------
 const StyledCard = styled(Card)(({ theme }) => ({
     borderRadius: theme.shape.borderRadius * 2,
     boxShadow: theme.shadows[2],
@@ -123,10 +132,8 @@ const Page = () => {
 
     const { accounts, details, status, isLoading, isDetailsLoading, getAccounts, getDetails, clearDetails, clearAll } =
         useTermDeposit()
-
     const [selectedDeposit, setSelectedDeposit] = useState<TermDepositAccount | null>(null)
 
-    // Page khulte hi party ke term deposits load karo (error ka toast slice me ApiError dikha deta hai)
     useEffect(() => {
         if (!partyId) return
 
@@ -150,7 +157,7 @@ const Page = () => {
         clearDetails()
     }
 
-    // Details aa jayein to wo, warna list ka data (modal foran khul jaye)
+    const accountList: TermDepositAccount[] = Array.isArray(accounts) ? accounts : []
     const view = selectedDeposit ? (details && details.accountId === selectedDeposit.accountId ? details : selectedDeposit) : null
     const detailsReady = Boolean(details && selectedDeposit && details.accountId === selectedDeposit.accountId)
 
@@ -184,7 +191,7 @@ const Page = () => {
                             </StyledTableHead>
 
                             <TableBody>
-                                {accounts.map(deposit => {
+                                {accountList.map(deposit => {
                                     const chip = getStatusChip(deposit.accountStatus)
 
                                     return (
@@ -248,10 +255,10 @@ const Page = () => {
                         </Box>
                     )}
 
-                    {!isLoading && status === 'success' && accounts.length === 0 && (
+                    {!isLoading && status === 'success' && accountList.length === 0 && (
                         <Box sx={{ py: 6, textAlign: 'center' }}>
                             <Typography variant='body2' color='text.secondary'>
-                                No term deposits found.
+                                No account found.
                             </Typography>
                         </Box>
                     )}

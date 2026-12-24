@@ -38,7 +38,6 @@ const getErrorMessage = (reason: unknown) =>
     ? reason.message
     : 'Something went wrong'
 
-// Local date (yyyy-MM-dd). toISOString() UTC deta hai, is liye raat/subah ek din ka farq aa jata hai
 const toInputDate = (date: Date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -69,17 +68,14 @@ const Page = () => {
   const accountNumberFromUrl = searchParams.get('accountNumber')
   const { getAll, store: accountStore } = useDashboard(null)
   const { getViewStatements, store, dispatch } = useViewStatement(null)
-  // Dev (seedha array) aur SIT ({ code, data: [...] }) dono ka response ek hi shakl me.
-  // Slice jo bhi store kare (array ya poora body), yahan dono chalte hain
   const entities = useMemo<StatementRow[]>(() => parseStatementResponse(store.entities).rows, [store.entities])
 
-  // Dropdown ke liye accounts: IBAN dev me `iban` aur SIT me `IBAN` aata hai. IBAN ke bina wale aur duplicates nahi
   const statementAccounts = useMemo(() => {
     const seen = new Set<string>()
     const list: { iban: string; accountNumber: string }[] = []
 
     ;(accountStore.entities as unknown as (CasaAccount & { iban?: string })[]).forEach(acc => {
-      const iban = String(acc?.IBAN ?? acc?.iban ?? '').trim()
+      const iban = String(acc?.accountNumber ?? acc?.accountNumber ?? '').trim()
 
       if (!iban || seen.has(iban)) return
 
