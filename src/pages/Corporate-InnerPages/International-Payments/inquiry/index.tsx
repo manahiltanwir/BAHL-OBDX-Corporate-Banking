@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTheme } from '@mui/material/styles'
 import {
     Box,
     Button,
-    Chip,
+    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -11,119 +11,23 @@ import {
     Divider,
     Grid,
     IconButton,
-    Tab,
     Tabs,
     Typography
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
-import AutorenewIcon from '@mui/icons-material/Autorenew'
-import CancelIcon from '@mui/icons-material/Cancel'
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
 import ResultsTable from 'src/@core/components/Resultstable'
 import PaymentSuccessReceipt from 'src/@core/components/apps/payments/PaymentSuccessReceipt'
+import useInqOftt from 'src/@core/hooks/apps/useInqOftt'
+import { InqOfttPayment } from 'src/types/apps/inqOftt'
 
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------
 
 type PaymentType = 'single' | 'bulk'
-type PaymentStatus = 'success' | 'pending' | 'active' | 'reject'
-
-interface PaymentRecord {
-    id: string
-    type: PaymentType
-    reference: string
-    beneficiary: string
-    bank: string
-    accountNumber: string
-    amount: number
-    currency: string
-    date: string
-    status: PaymentStatus
-    totalRecords?: number // bulk only
-}
-
-// -----------------------------------------------------------------------------
-// Mock data — replace with real API call (e.g. usePaymentInquiry hook) later
-// -----------------------------------------------------------------------------
-
-const mockPayments: PaymentRecord[] = [
-    {
-        id: 'p1',
-        type: 'single',
-        reference: 'TXN-2026-00891',
-        beneficiary: 'Ali Raza',
-        bank: 'HBL - Habib Bank Limited',
-        accountNumber: 'PK27BAHL6002098102054201',
-        amount: 125000,
-        currency: 'USD',
-        date: '18 Sep 2026, 11:42 AM',
-        status: 'success'
-    },
-    {
-        id: 'p2',
-        type: 'bulk',
-        reference: 'BATCH-OFTT-2026-4821',
-        beneficiary: '48 Beneficiaries',
-        bank: 'Multiple Banks',
-        accountNumber: 'PK36BAHL0000123456789001',
-        amount: 4820000,
-        currency: 'USD',
-        date: '19 Sep 2026, 3:05 PM',
-        status: 'pending',
-        totalRecords: 48
-    },
-
-    {
-        id: 'p4',
-        type: 'bulk',
-        reference: 'BATCH-OFTT-2026-4790',
-        beneficiary: '12 Beneficiaries',
-        bank: 'Multiple Banks',
-        accountNumber: 'PK36BAHL0000123456789002',
-        amount: 980000,
-        currency: 'USD',
-        date: '20 Sep 2026, 5:30 PM',
-        status: 'success',
-        totalRecords: 12
-    },
-    {
-        id: 'p5',
-        type: 'single',
-        reference: 'TXN-2026-00915',
-        beneficiary: 'Ahmed Hussain',
-        bank: 'Meezan Bank',
-        accountNumber: 'PK27BAHL6002098102054209',
-        amount: 75000,
-        currency: 'USD',
-        date: '21 Sep 2026, 10:20 AM',
-        status: 'pending'
-    },
-    {
-        id: 'p6',
-        type: 'bulk',
-        reference: 'BATCH-OFTT-2026-4655',
-        beneficiary: '5 Beneficiaries',
-        bank: 'Multiple Banks',
-        accountNumber: 'PK36BAHL0000123456789001',
-        amount: 150000,
-        currency: 'USD',
-        date: '21 Sep 2026, 2:10 PM',
-        status: 'reject',
-        totalRecords: 5
-    }
-]
-
-const statusConfig: Record<PaymentStatus, { label: string; color: 'success' | 'warning' | 'secondary' | 'error'; icon: JSX.Element }> = {
-    success: { label: 'Success', color: 'success', icon: <CheckCircleIcon sx={{ fontSize: 14 }} /> },
-    pending: { label: 'Pending', color: 'warning', icon: <HourglassEmptyIcon sx={{ fontSize: 14 }} /> },
-    active: { label: 'Active', color: 'secondary', icon: <AutorenewIcon sx={{ fontSize: 14 }} /> },
-    reject: { label: 'Rejected', color: 'error', icon: <CancelIcon sx={{ fontSize: 14 }} /> }
-}
 
 const typeLabels: Record<PaymentType, string> = {
     single: 'Single',
@@ -131,18 +35,26 @@ const typeLabels: Record<PaymentType, string> = {
 }
 
 const columns = [
-    { key: 'type', label: 'Type' },
-    { key: 'reference', label: 'Reference' },
-    { key: 'beneficiary', label: 'Beneficiary' },
-    { key: 'amount', label: 'Amount' },
-    { key: 'date', label: 'Date' },
-    { key: 'status', label: 'Status' }
+    { key: 'fromAccountNumber', label: 'From Account No' },
+    { key: 'fromAccountTitle', label: 'From Account Title' },
+    { key: 'referenceNumber', label: 'Reference Number' },
+    { key: 'requestYear', label: 'Request Year' },
+    { key: 'txnAmount', label: 'Txn Amount' },
+    { key: 'txnCurrency', label: 'Txn Currency' }
 ]
 
-const gridTemplateColumns = '0.8fr 1.6fr 1.8fr 1.3fr 1.6fr 1fr'
+const gridTemplateColumns = '1.6fr 1.8fr 1.3fr 1fr 1.2fr 0.8fr'
+
+const formatNumber = (value: number | string | null | undefined) => {
+    const number = Number(value)
+
+    if (value === null || value === undefined || value === '' || !Number.isFinite(number)) return '—'
+
+    return number.toLocaleString('en-US', { minimumFractionDigits: 2 })
+}
 
 // ** Small helper for the view modal's label/value rows
-const ReviewItem = ({ label, value }: { label: string; value?: string }) => (
+const ReviewItem = ({ label, value }: { label: string; value?: string | null }) => (
     <Grid item xs={12} sm={6}>
         <Typography variant='caption' sx={{ color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             {label}
@@ -162,26 +74,42 @@ type FilterTab = 'all' | PaymentType
 const Page = () => {
     const theme = useTheme()
 
+    const { list, detail, isListLoading, isDetailLoading, fetchList, fetchDetail, clearDetail } = useInqOftt()
+
     const [filter, setFilter] = useState<FilterTab>('all')
 
-    const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(null)
+    const [selectedPayment, setSelectedPayment] = useState<InqOfttPayment | null>(null)
     const [viewOpen, setViewOpen] = useState(false)
 
     const [receiptOpen, setReceiptOpen] = useState(false)
 
-    const filteredPayments = useMemo(
-        () => (filter === 'all' ? mockPayments : mockPayments.filter(payment => payment.type === filter)),
-        [filter]
-    )
+    useEffect(() => {
+        fetchList()
+    }, [])
 
-    const handleRowClick = (payment: PaymentRecord) => {
+    // Ye API sirf single payments deti hai
+    const filteredPayments = useMemo(() => (filter === 'bulk' ? [] : list), [filter, list])
+
+    const handleRowClick = (payment: InqOfttPayment) => {
         setSelectedPayment(payment)
         setViewOpen(true)
+        clearDetail()
+
+        // Reference number ke baghair inquiry nahi ho sakti
+        if (!payment.referenceNumber) return
+
+        fetchDetail({
+            accountNumber: payment.fromAccountNumber,
+            // requestYear null ho to createdAt ka saal
+            requestYear: Number(payment.requestYear ?? payment.createdAt.slice(0, 4)),
+            requestNumber: payment.referenceNumber
+        })
     }
 
     const handleCloseView = () => {
         setViewOpen(false)
         setSelectedPayment(null)
+        clearDetail()
     }
 
     const handleShowReceipt = () => {
@@ -192,10 +120,10 @@ const Page = () => {
     const handleCloseReceipt = () => {
         setReceiptOpen(false)
         setSelectedPayment(null)
+        clearDetail()
     }
 
-    const formatAmount = (payment: PaymentRecord) =>
-        `${payment.currency} ${payment.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+    const amountText = detail ? `${detail.currencyName ?? ''} ${formatNumber(detail.frxRequestInstrumentAmount)}` : ''
 
     return (
         <Box>
@@ -216,46 +144,26 @@ const Page = () => {
                 {/* <Tab value='bulk' label='Bulk Payment' /> */}
             </Tabs>
 
-            <ResultsTable<PaymentRecord>
+            <ResultsTable<InqOfttPayment>
                 columns={columns}
                 rows={filteredPayments}
-                getRowKey={payment => payment.id}
+                getRowKey={payment => payment.paymentId}
                 gridTemplateColumns={gridTemplateColumns}
                 headerColor={theme.palette.primary.main}
-                emptyMessage='No Payments Found'
+                emptyMessage={isListLoading ? 'Loading payments...' : 'No Payments Found'}
                 onRowClick={handleRowClick}
                 renderRow={payment => (
                     <>
-                        <Chip
-                            label={typeLabels[payment.type]}
-                            size='small'
-                            color='primary'
-                            variant='outlined'
-                            sx={{ fontWeight: 700, width: 'fit-content', justifySelf: 'start', whiteSpace: 'nowrap' }}
-                        />
-
                         <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                            {payment.reference}
+                            {payment.fromAccountNumber}
                         </Typography>
-
-                        <Typography variant='body2'>{payment.beneficiary}</Typography>
-
+                        <Typography variant='body2'>{payment.fromAccountTitle}</Typography>
+                        <Typography variant='body2'>{payment.referenceNumber || '—'}</Typography>
+                        <Typography variant='body2'>{payment.requestYear || '—'}</Typography>
                         <Typography variant='body2' sx={{ fontWeight: 600 }}>
-                            {formatAmount(payment)}
+                            {formatNumber(payment.txnAmount)}
                         </Typography>
-
-                        <Typography variant='body2' color='text.secondary'>
-                            {payment.date}
-                        </Typography>
-
-                        <Chip
-                            size='small'
-                            icon={statusConfig[payment.status].icon}
-                            label={statusConfig[payment.status].label}
-                            color={statusConfig[payment.status].color}
-                            variant='outlined'
-                            sx={{ fontWeight: 700, width: 'fit-content', justifySelf: 'start' }}
-                        />
+                        <Typography variant='body2'>{payment.txnCurrency}</Typography>
                     </>
                 )}
             />
@@ -272,23 +180,31 @@ const Page = () => {
                 <Divider />
 
                 <DialogContent sx={{ pt: 4 }}>
-                    {selectedPayment && (
+                    {isDetailLoading ? (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                            <CircularProgress />
+                        </Box>
+                    ) : detail ? (
                         <Grid container spacing={4}>
-                            <ReviewItem label='Payment Type' value={typeLabels[selectedPayment.type]} />
-                            <ReviewItem label='Reference' value={selectedPayment.reference} />
-                            <ReviewItem
-                                label={selectedPayment.type === 'bulk' ? 'Beneficiaries' : 'Beneficiary'}
-                                value={selectedPayment.beneficiary}
-                            />
-                            <ReviewItem label='Bank' value={selectedPayment.bank} />
-                            <ReviewItem label='Account Number / IBAN' value={selectedPayment.accountNumber} />
-                            <ReviewItem label='Amount' value={formatAmount(selectedPayment)} />
-                            <ReviewItem label='Date & Time' value={selectedPayment.date} />
-                            <ReviewItem label='Status' value={statusConfig[selectedPayment.status].label} />
-                            {selectedPayment.type === 'bulk' && (
-                                <ReviewItem label='Total Records' value={String(selectedPayment.totalRecords ?? '—')} />
-                            )}
+                            <ReviewItem label='Branch Status' value={detail.status} />
+                            <ReviewItem label='Branch Name' value={detail.branchName} />
+                            <ReviewItem label='Request Number' value={detail.requestNumber} />
+                            <ReviewItem label='Request Date' value={detail.requestDate} />
+                            <ReviewItem label='Account Title' value={detail.accountTitle} />
+                            <ReviewItem label='Currency' value={detail.currencyName} />
+                            <ReviewItem label='Instrument Amount' value={formatNumber(detail.frxRequestInstrumentAmount)} />
+                            <ReviewItem label='Exchange Rate' value={detail.frxRequestExchangeRate} />
+                            <ReviewItem label='Document Number' value={detail.documentNumber} />
+                            <ReviewItem label='Document Year' value={detail.documentYear} />
+                            <ReviewItem label='CPU Status' value={detail.cpuStatus} />
+                            <ReviewItem label='Reject Reason' value={detail.rejectReason} />
                         </Grid>
+                    ) : (
+                        <Typography variant='body2' color='text.secondary'>
+                            {selectedPayment && !selectedPayment.referenceNumber
+                                ? 'Reference number is not available for this payment.'
+                                : 'Payment details are not available.'}
+                        </Typography>
                     )}
                 </DialogContent>
 
@@ -299,8 +215,8 @@ const Page = () => {
                         Close
                     </Button>
 
-                    {/* Sirf Success status ke liye receipt button */}
-                    {selectedPayment?.status === 'success' && (
+                    {/* Details aane par receipt button */}
+                    {detail && (
                         <Button
                             variant='contained'
                             startIcon={<ReceiptLongIcon fontSize='small' />}
@@ -324,45 +240,48 @@ const Page = () => {
                 <Divider />
 
                 <DialogContent sx={{ pt: 4, bgcolor: 'action.hover' }}>
-                    {selectedPayment && (
+                    {selectedPayment && detail && (
                         <PaymentSuccessReceipt
-                            headline='Payment Successful'
-                            description='This payment has been completed successfully.'
-                            amountText={formatAmount(selectedPayment)}
-                            amountSubtext={
-                                <>
-                                    sent to <strong>{selectedPayment.beneficiary}</strong>
-                                </>
-                            }
-                            referenceId={selectedPayment.reference}
+                            headline='Payment Details'
+                            description='Details of your payment request.'
+                            amountText={amountText}
+                            referenceId={selectedPayment.referenceNumber ?? undefined}
                             homeLabel='Close'
                             onGoHome={handleCloseReceipt}
                             newActionLabel='Back to Inquiry'
                             onNewAction={handleCloseReceipt}
                             metaRows={[
-                                { label: 'Reference ID', value: selectedPayment.reference },
-                                { label: 'Payment Type', value: typeLabels[selectedPayment.type] },
-                                { label: 'Date & Time', value: selectedPayment.date },
-                                { label: 'Status', value: statusConfig[selectedPayment.status].label }
+                                { label: 'Reference ID', value: selectedPayment.referenceNumber ?? '' },
+                                { label: 'Payment Type', value: typeLabels.single },
+                                { label: 'Request Date', value: detail.requestDate ?? '' },
+                                { label: 'Branch Status', value: detail.status ?? '' }
                             ]}
                             sections={[
                                 {
-                                    title: selectedPayment.type === 'bulk' ? 'Beneficiaries' : 'Beneficiary',
+                                    title: 'Transfer From',
                                     rows: [
                                         {
                                             icon: <AccountBalanceIcon sx={{ fontSize: 16, color: 'text.secondary' }} />,
-                                            label: 'Bank',
-                                            value: selectedPayment.bank
+                                            label: 'Branch Name',
+                                            value: detail.branchName ?? ''
                                         },
-                                        { label: 'Account Number / IBAN', value: selectedPayment.accountNumber },
+                                        { label: 'Account Number', value: selectedPayment.fromAccountNumber },
                                         {
                                             icon: <PersonOutlineIcon sx={{ fontSize: 16, color: 'text.secondary' }} />,
-                                            label: selectedPayment.type === 'bulk' ? 'Beneficiaries' : 'Beneficiary Name',
-                                            value: selectedPayment.beneficiary
-                                        },
-                                        ...(selectedPayment.type === 'bulk'
-                                            ? [{ label: 'Total Records', value: String(selectedPayment.totalRecords ?? '—') }]
-                                            : [])
+                                            label: 'Account Title',
+                                            value: detail.accountTitle ?? ''
+                                        }
+                                    ]
+                                },
+                                {
+                                    title: 'Request Details',
+                                    rows: [
+                                        { label: 'Request Number', value: detail.requestNumber ?? '' },
+                                        { label: 'Exchange Rate', value: detail.frxRequestExchangeRate ?? '' },
+                                        { label: 'Document Number', value: detail.documentNumber ?? '' },
+                                        { label: 'Document Year', value: detail.documentYear ?? '' },
+                                        { label: 'CPU Status', value: detail.cpuStatus ?? '' },
+                                        { label: 'Reject Reason', value: detail.rejectReason ?? '' }
                                     ]
                                 }
                             ]}

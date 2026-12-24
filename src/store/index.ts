@@ -33,6 +33,7 @@ import accountDetailsReducer from 'src/store/apps/account-details'
 import auditLogging from 'src/store/apps/audit-logging'
 import deviceBinding from 'src/store/apps/device-binding'
 import ofttSinglePayment from 'src/store/apps/oftt-single-payment'
+import inqOftt from 'src/store/apps/inq-oftt'
 
 export const store = configureStore({
   reducer: {
@@ -67,6 +68,7 @@ export const store = configureStore({
     auditLogging,
     deviceBinding,
     ofttSinglePayment,
+    inqOftt,
     // Add the generated reducer as a specific top-level slice
     [pokemonApi.reducerPath]: pokemonApi.reducer,
   },
