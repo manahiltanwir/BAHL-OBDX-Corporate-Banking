@@ -16,7 +16,8 @@ import { useAuth } from 'src/hooks/useAuth'
 import { useDashboard } from 'src/@core/hooks/apps/useDashboard'
 import useOfttSinglePayment from 'src/@core/hooks/apps/useOfttSinglePayment'
 import { TransferFromAccount } from 'src/types/apps/internalFundTrasnfer'
-import { getExchangeRate, getEquivalentAmount, formatRate } from 'src/@core/utils/exchangeRates'
+import useCurrencyExchangeRate from 'src/@core/hooks/apps/useCurrencyExchangeRate'
+import { getEquivalentAmount, formatRate } from 'src/@core/utils/exchangeRates'
 import {
   ATTACHMENT_RULES,
   fileToBase64,
@@ -27,7 +28,7 @@ import {
 
 interface SinglePaymentForm {
   transferFrom: string // account number
-  amount: string // account ki currency me
+  amount: string // transaction currency me
   currency: string // transaction currency
   remarks: string
   paymentMode: string
@@ -93,6 +94,7 @@ const Page = () => {
   } = useAuth()
   const { getAll, store: accountStore } = useDashboard(null)
 
+  // Payment ID aur attachments store me rehte hain, is liye review se wapas aane par bhi milte hain
   const {
     paymentId,
     paymentIdStatus,
@@ -115,6 +117,8 @@ const Page = () => {
     if (userId) getAll(userId)
   }, [userId])
 
+  // Page khulte hi Payment ID banti hai.
+  // Query me data ho (Edit Details se wapsi) to form bhar do aur wohi payment rakho, warna naya payment shuru karo
   useEffect(() => {
     if (!router.isReady || initRef.current) return
 
@@ -155,9 +159,9 @@ const Page = () => {
     (fromAccount as any)?.currency || (fromAccount as any)?.availableBalance?.currency || DEFAULT_ACCOUNT_CURRENCY
   ).toUpperCase()
 
-  // Rate: 1 account currency = kitni transaction currency
+  // Rate: 1 transaction currency = kitni account currency. Equivalent amount account currency me
   const transactionCurrency = form.currency.toUpperCase()
-  const exchangeRate = getExchangeRate(accountCurrency, transactionCurrency)
+  const { exchangeRate, isRateLoading } = useCurrencyExchangeRate(accountCurrency, transactionCurrency)
   const equivalentAmount = getEquivalentAmount(Number(form.amount), exchangeRate)
 
   const isAmountInvalid = form.amount !== '' && Number(form.amount) <= 0
@@ -378,7 +382,7 @@ const Page = () => {
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position='start'>
-                      <Typography sx={{ fontWeight: 700, color: 'primary.main' }}>{accountCurrency}</Typography>
+                      <Typography sx={{ fontWeight: 700, color: 'primary.main' }}>{transactionCurrency}</Typography>
                     </InputAdornment>
                   )
                 }}
@@ -395,9 +399,11 @@ const Page = () => {
                 disabled
                 InputLabelProps={{ shrink: true }}
                 helperText={
-                  exchangeRate !== null
-                    ? `1 ${accountCurrency} = ${formatRate(exchangeRate)} ${transactionCurrency}`
-                    : 'Rate not available for this currency'
+                  isRateLoading
+                    ? 'Fetching rate...'
+                    : exchangeRate !== null
+                      ? `1 ${transactionCurrency} = ${formatRate(exchangeRate)} ${accountCurrency}`
+                      : 'Rate not available for this currency'
                 }
                 InputProps={{
                   startAdornment: (
@@ -421,11 +427,11 @@ const Page = () => {
                 }
                 disabled
                 InputLabelProps={{ shrink: true }}
-                helperText={`Amount in ${transactionCurrency} (transaction currency)`}
+                helperText={`Amount in ${accountCurrency} (account currency)`}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position='start'>
-                      <Typography sx={{ fontWeight: 700, color: 'text.secondary' }}>{transactionCurrency}</Typography>
+                      <Typography sx={{ fontWeight: 700, color: 'text.secondary' }}>{accountCurrency}</Typography>
                     </InputAdornment>
                   )
                 }}

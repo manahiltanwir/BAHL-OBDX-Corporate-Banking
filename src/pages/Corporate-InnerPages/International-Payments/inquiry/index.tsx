@@ -211,9 +211,9 @@ const Page = () => {
                 onChange={(_event, value: FilterTab) => setFilter(value)}
                 sx={{ mb: 1, minHeight: 36, '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontWeight: 600 } }}
             >
-                <Tab value='all' label='All Payments' />
-                <Tab value='single' label='Single Payment' />
-                <Tab value='bulk' label='Bulk Payment' />
+                {/* <Tab value='all' label='All Payments' /> */}
+                {/* <Tab value='single' label='Single Payment' /> */}
+                {/* <Tab value='bulk' label='Bulk Payment' /> */}
             </Tabs>
 
             <ResultsTable<PaymentRecord>

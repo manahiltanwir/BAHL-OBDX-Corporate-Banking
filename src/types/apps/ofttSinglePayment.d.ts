@@ -36,9 +36,9 @@ export interface OfttSinglePaymentPayload {
   fromAccountCurrency: string 
   txnAmount: number 
   remarks: string
-  txnCurrency: string
+  txnCurrency: string 
   txnCurrencyCode: string 
-  convertedAmount: number
+  convertedAmount: number 
   exchangeRate: number
 }
 
@@ -56,4 +56,20 @@ export interface OfttSinglePaymentResponse {
   status: string 
   message: string
   data: OfttSinglePaymentResult | null
+}
+
+export interface OfttCurrencyExchangePayload {
+  currencyCode: number 
+}
+
+export interface OfttCurrencyExchangeResponse {
+  status: string 
+  message: string
+  data: {
+    forexCurrencyExchangeRates: {
+      spotSelRate: number
+      spotBuyRate: number
+      currencyPostDate: string
+    }[]
+  } | null
 }

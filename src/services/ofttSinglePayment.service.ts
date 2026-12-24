@@ -5,7 +5,9 @@ import {
   OfttAttachmentResponse,
   OfttAttachmentDeleteResponse,
   OfttSinglePaymentPayload,
-  OfttSinglePaymentResponse
+  OfttSinglePaymentResponse,
+  OfttCurrencyExchangePayload,
+  OfttCurrencyExchangeResponse
 } from 'src/types/apps/ofttSinglePayment'
 
 const BASE_URL = '/oftt-service/api/oftt-payment'
@@ -25,3 +27,7 @@ export const deleteOfttAttachment = (attachmentId: number) =>
 // 4. Confirm & Transfer
 export const createOfttSinglePayment = (payload: OfttSinglePaymentPayload) =>
   httpService.post<OfttSinglePaymentResponse>(`${BASE_URL}/paymentv2`, payload)
+
+// Transaction currency ka rate
+export const getOfttCurrencyExchange = (payload: OfttCurrencyExchangePayload) =>
+  httpService.post<OfttCurrencyExchangeResponse>(`${BASE_URL}/currencyexchange`, payload)

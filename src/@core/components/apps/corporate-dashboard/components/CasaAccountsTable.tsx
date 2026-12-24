@@ -29,9 +29,9 @@ const BRAND_COLOR = '#15804f'
 
 const getStatusColor = (status: string) => {
   const normalized = status.toLowerCase()
-  if (normalized === 'active') return BRAND_COLOR 
-  if (normalized === 'dormant') return '#d32f2f' 
-  return '#757575' 
+  if (normalized === 'active') return BRAND_COLOR
+  if (normalized === 'dormant') return '#d32f2f'
+  return '#757575'
 }
 
 const getInitials = (name: string) => {
@@ -41,15 +41,14 @@ const getInitials = (name: string) => {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
-const CasaAccountsTable = ({ accounts, defaultExpanded = false }: CasaAccountsTableProps) => {
-  // Yahan control hota hai ke table pehly khuli hogi ya bandh — default false matlab bandh
+const CasaAccountsTable = ({ accounts = [], defaultExpanded = false }: CasaAccountsTableProps) => {
   const [expanded, setExpanded] = useState(defaultExpanded)
 
   const totalBalance = accounts.reduce((sum, acc) => {
-    const numeric = parseFloat(acc.balance.toString().replace(/,/g, ''))
+    const rawBalance = (acc?.balance ?? 0).toString().replace(/,/g, '')
+    const numeric = parseFloat(rawBalance)
     return sum + (isNaN(numeric) ? 0 : numeric)
   }, 0)
-
   const handleToggle = () => {
     setExpanded(prev => !prev)
   }
@@ -185,7 +184,12 @@ const CasaAccountsTable = ({ accounts, defaultExpanded = false }: CasaAccountsTa
 
                     <TableCell align='right' sx={{ py: 3 }}>
                       <Typography variant='body2' sx={{ fontWeight: 700 }}>
-                        {account.currency} {account.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        {account.currency}{' '}
+                        {(Number(String(account.balance ?? 0).replace(/,/g, '')) || 0).toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+
                       </Typography>
                     </TableCell>
                   </TableRow>
