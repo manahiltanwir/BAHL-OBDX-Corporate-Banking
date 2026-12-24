@@ -47,10 +47,10 @@ type ThemeConfig = {
 
 const themeConfig: ThemeConfig = {
   // ** Layout Configs
-  templateName: 'AL Habib International Connect' /* App Name */,
+  templateName: 'AL Habib Pakistan Connect' /* App Name */,
   title: 'Next Js' /* App title */,
-  metaDescription: 'AL Habib International Connect' /* App meta description */,
-  metaKeywords: 'AL Habib International Connect' /* App meta keywords */,
+  metaDescription: 'AL Habib Pakistan Connect' /* App meta description */,
+  metaKeywords: 'AL Habib Pakistan Connect' /* App meta keywords */,
   layout: 'vertical' /* vertical | horizontal */,
   mode: 'light' /* light | dark */,
   direction: 'ltr' /* ltr | rtl */,
