@@ -1,16 +1,13 @@
-// 1. generatepaymentid
 export interface OfttGeneratePaymentIdResponse {
   status: number
   message: string
-  data: string // payment ID
+  data: string 
 }
 
-// 2. attachment (upload)
 export interface OfttAttachmentPayload {
   paymentId: string
-  accountNumber: string | null // account LOV se select ki ho to wohi, warna null
   fileName: string
-  document: string // data:image/jpeg;base64,...
+  document: string 
 }
 
 export interface OfttAttachmentResponse {
@@ -20,37 +17,32 @@ export interface OfttAttachmentResponse {
   message: string
 }
 
-// Upload ho chuki attachment (list me dikhane aur delete ke liye)
 export interface OfttUploadedAttachment {
   attachmentId: number
   fileName: string
 }
 
-// 3. attachment (delete)
 export interface OfttAttachmentDeleteResponse {
   status: number
   message: string
   attachmentId: number
 }
 
-// 4. paymentv2 (final)
 export interface OfttSinglePaymentPayload {
   paymentId: string
   fromAccountNumber: string
   fromAccountTitle: string
-  fromAccountCurrencyCode: string // account ki currency
-  txnAmount: number // user ne account ki currency me jo amount likhi
+  fromAccountCurrencyCode: string 
+  fromAccountCurrency: string 
+  txnAmount: number 
   remarks: string
-  txnCurrencyCode: string // LOV se chuni hui currency
-  convertedAmount: number // equivalent amount (txnCurrencyCode me)
+  txnCurrency: string
+  txnCurrencyCode: string 
+  convertedAmount: number
   exchangeRate: number
 }
 
-export interface OfttSinglePaymentRequest extends OfttSinglePaymentPayload {
-  externalReferenceNo: string
-}
-
-export interface OfttSinglePaymentResult extends OfttSinglePaymentRequest {
+export interface OfttSinglePaymentResult extends OfttSinglePaymentPayload {
   createdAt: string
   createdBy: string
   partyId: string
@@ -61,7 +53,7 @@ export interface OfttSinglePaymentResult extends OfttSinglePaymentRequest {
 }
 
 export interface OfttSinglePaymentResponse {
-  status: string // "SUCCESS"
+  status: string 
   message: string
   data: OfttSinglePaymentResult | null
 }

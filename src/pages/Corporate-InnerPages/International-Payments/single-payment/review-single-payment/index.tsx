@@ -11,7 +11,7 @@ import LoadingButton from '@mui/lab/LoadingButton'
 import { formatRate } from 'src/@core/utils/exchangeRates'
 import { getFileExtension } from 'src/@core/utils/paymentAttachments'
 import useOfttSinglePayment from 'src/@core/hooks/apps/useOfttSinglePayment'
-
+import { getCurrencyNumericCode } from 'src/@core/utils/currencyCodes'
 // Single payment page se query me aane wala data
 interface SinglePaymentForm {
   transferFrom: string // account number
@@ -113,8 +113,8 @@ const Page = () => {
     form?.exchangeRate !== undefined &&
     form?.equivalentAmount !== null &&
     form?.equivalentAmount !== undefined &&
-    // Page refresh ho jaye to store se Payment ID chali jati hai; aise me confirm nahi hone dena
     Boolean(paymentId)
+    && Boolean(getCurrencyNumericCode(form?.accountCurrency || ''))
 
   const handleConfirm = async () => {
     if (!form || !isConfirmable || submittingRef.current) return
@@ -123,14 +123,19 @@ const Page = () => {
     setSubmitting(true)
 
     try {
+      const accountCurrency = (form.accountCurrency || '').toUpperCase()
+      const txnCurrency = (form.currency || '').toUpperCase()
+
       const result = await createPayment({
         paymentId,
         fromAccountNumber: form.transferFrom,
         fromAccountTitle: form.transferFromTitle || '',
-        fromAccountCurrencyCode: (form.accountCurrency || '').toUpperCase(),
+        fromAccountCurrency: accountCurrency,
+        fromAccountCurrencyCode: getCurrencyNumericCode(accountCurrency),
         txnAmount: Number(form.amount),
         remarks: (form.remarks || '').trim(),
-        txnCurrencyCode: (form.currency || '').toUpperCase(),
+        txnCurrency,
+        txnCurrencyCode: getCurrencyNumericCode(txnCurrency),
         convertedAmount: Number(form.equivalentAmount),
         exchangeRate: Number(form.exchangeRate)
       })

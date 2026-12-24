@@ -7,8 +7,8 @@ import { triggerGlobalApprovalRequired } from 'src/context/ApprovalRequiredConte
 import { tokenStore } from 'src/context/AuthContext'
 
 const instance = axios.create({
-  // baseURL: 'http://10.90.92.89:49500', // INTERNAL
-  baseURL: 'http://10.205.5.96:49500', // QA
+  baseURL: 'http://10.90.92.89:49500', // INTERNAL
+  // baseURL: 'http://10.205.5.96:49500', // QA
   timeout: 100000,
   headers: {
     Accept: 'application/json',

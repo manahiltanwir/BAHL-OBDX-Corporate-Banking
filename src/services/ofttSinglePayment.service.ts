@@ -5,31 +5,23 @@ import {
   OfttAttachmentResponse,
   OfttAttachmentDeleteResponse,
   OfttSinglePaymentPayload,
-  OfttSinglePaymentRequest,
   OfttSinglePaymentResponse
 } from 'src/types/apps/ofttSinglePayment'
 
-// TODO: Future me externalReferenceNo request me nahi jaye ga. Tab sirf ye function aur niche request me iska use hata dein.
-const generateExternalReferenceNo = () => {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  let suffix = ''
+const BASE_URL = '/oftt-service/api/oftt-payment'
 
-  for (let i = 0; i < 6; i++) suffix += chars.charAt(Math.floor(Math.random() * chars.length))
-
-  return `EXT${suffix}`
-}
-
+// 1. Page khulte hi: Payment ID
 export const generateOfttPaymentId = () =>
-  httpService.post<OfttGeneratePaymentIdResponse>('/oftt-service/api/oftt-payment/generatepaymentid')
+  httpService.post<OfttGeneratePaymentIdResponse>(`${BASE_URL}/generatepaymentid`)
 
+// 2. Har file par: upload
 export const uploadOfttAttachment = (payload: OfttAttachmentPayload) =>
-  httpService.post<OfttAttachmentResponse>('/oftt-service/api/oftt-payment/attachment', payload)
+  httpService.post<OfttAttachmentResponse>(`${BASE_URL}/attachment`, payload)
 
+// 3. File hatane par: delete
 export const deleteOfttAttachment = (attachmentId: number) =>
-  httpService.delete<OfttAttachmentDeleteResponse>(`/oftt-service/api/oftt-payment/attachment/${attachmentId}`)
+  httpService.delete<OfttAttachmentDeleteResponse>(`${BASE_URL}/attachment/${attachmentId}`)
 
-export const createOfttSinglePayment = (payload: OfttSinglePaymentPayload) => {
-  const request: OfttSinglePaymentRequest = { ...payload, externalReferenceNo: generateExternalReferenceNo() }
-
-  return httpService.post<OfttSinglePaymentResponse>('/oftt-service/api/oftt-payment/paymentv2', request)
-}
+// 4. Confirm & Transfer
+export const createOfttSinglePayment = (payload: OfttSinglePaymentPayload) =>
+  httpService.post<OfttSinglePaymentResponse>(`${BASE_URL}/paymentv2`, payload)
